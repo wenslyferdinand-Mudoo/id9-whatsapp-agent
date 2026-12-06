@@ -22,8 +22,7 @@ Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les
 2. Adapte `src/config.js` (horaires, services).
 3. `npm test`, puis `node --env-file=.env src/server.js`.
 4. Expose en HTTPS : `cloudflared tunnel --url http://localhost:3000` (test) ou un hébergeur (ci-dessous).
-5. Dans Kapso, sur le numéro : webhook de type **meta** vers `https://TON-DOMAINE/webhook`, même `secret_key` que `WEBHOOK_SECRET`.
-   Un seul webhook meta par numéro. Ne configure rien directement chez Meta.
+5. Dans Kapso, ajoute pour ton numéro un webhook WhatsApp de type kapso (le type par défaut), avec l'événement whatsapp.message.received, sans buffering, l'URL https://TON-DOMAINE/webhook et une secret_key identique à WEBHOOK_SECRET.
 6. Écris au numéro depuis un autre téléphone.
 
 ## Déploiement

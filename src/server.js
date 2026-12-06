@@ -6,6 +6,7 @@ import { handleMessage } from "./agent.js";
 import { seen, isMuted, unmute, getSetting, setSetting } from "./db.js";
 import { startReminders } from "./reminders.js";
 import { config as C } from "./config.js";
+import { pathToFileURL } from "node:url";
 
 const { KAPSO_API_KEY, PHONE_NUMBER_ID, WEBHOOK_SECRET, OWNER_PHONE, PORT = 3000 } = process.env;
 
