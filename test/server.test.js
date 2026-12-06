@@ -1,32 +1,24 @@
-process.env.DB_PATH = ":memory:";
-process.env.WEBHOOK_SECRET = "test-secret-12345678";
-process.env.GEMINI_API_KEY = "fake-gemini-key";
-process.env.KAPSO_API_KEY = "fake-kapso-key";
-process.env.OWNER_PHONE = "50999999999";
-process.env.PORT = "0"; // port aléatoire pour tests
-
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
-import { _setClient } from "../src/agent.js";
-import { createApp, kapsoToInternal, extractPhone, checkIdempotency } from "../src/server.js";
+import {
+  createApp,
+  kapsoToInternal,
+  extractPhone,
+  checkIdempotency,
+} from "../src/server.js";
 
-// Mock agent pour éviter d'appeler Gemini
-_setClient({
-  messages: { create: async () => ({ content: [{ text: "Réponse test" }] }) },
-});
+const SECRET = "test-secret-12345678";
 
-// Signature HMAC helper
-function signBody(body, secret) {
+function signBody(body, secret = SECRET) {
   return crypto.createHmac("sha256", secret).update(body).digest("hex");
 }
 
-// Helper pour requêtes HTTP
-async function postWebhook(server, payload, headers = {}) {
-  const body = JSON.stringify(payload);
+async function postWebhook(server, payload, headers = {}, rawBody = JSON.stringify(payload)) {
+  const body = rawBody;
   const options = {
     method: "POST",
-    hostname: "localhost",
+    hostname: "127.0.0.1",
     port: server.address().port,
     path: "/webhook",
     headers: {
@@ -38,9 +30,9 @@ async function postWebhook(server, payload, headers = {}) {
 
   return new Promise((resolve, reject) => {
     const req = http.request(options, (res) => {
-      let data = "";
-      res.on("data", (chunk) => (data += chunk));
-      res.on("end", () => resolve({ status: res.statusCode, body: data }));
+      let responseBody = "";
+      res.on("data", (chunk) => { responseBody += chunk; });
+      res.on("end", () => resolve({ status: res.statusCode, body: responseBody }));
     });
     req.on("error", reject);
     req.write(body);
@@ -48,235 +40,215 @@ async function postWebhook(server, payload, headers = {}) {
   });
 }
 
-// Tests unitaires de conversion
-async function testKapsoToInternal() {
-  // Test 1: message entrant valide
-  const payload1 = {
+function makeMessage(id, text = "Bonjour", overrides = {}) {
+  return {
     message: {
-      id: "msg1",
+      id,
       type: "text",
       kapso: { direction: "inbound" },
-      text: { body: "Bonjour" },
+      text: { body: text },
       from: "50912345678",
+      ...overrides,
     },
     conversation: { phone_number: "50912345678" },
   };
-  const result1 = kapsoToInternal(payload1);
-  assert.ok(result1, "Message valide converti");
-  assert.equal(result1.id, "msg1");
-  assert.equal(result1.from, "50912345678");
-  assert.equal(result1.type, "text");
-  assert.equal(result1.text.body, "Bonjour");
+}
 
-  // Test 2: message sortant ignoré (direction dans kapso)
-  const payload2 = {
-    message: {
-      id: "msg2",
-      type: "text",
-      kapso: { direction: "outbound" },
-      text: { body: "Réponse" },
-      from: "50912345678",
-    },
-    conversation: { phone_number: "50912345678" },
+function webhookHeaders(body, key) {
+  return {
+    "X-Webhook-Event": "whatsapp.message.received",
+    "X-Webhook-Signature": signBody(body),
+    ...(key ? { "X-Idempotency-Key": key } : {}),
   };
-  const result2 = kapsoToInternal(payload2);
-  assert.ok(!result2, "Message sortant ignoré");
+}
 
-  // Test 3: réaction ignorée
-  const payload3 = {
-    message: {
-      id: "msg3",
-      type: "reaction",
-      from: "50912345678",
-    },
-    conversation: { phone_number: "50912345678" },
-  };
-  const result3 = kapsoToInternal(payload3);
-  assert.ok(!result3, "Réaction ignorée");
+async function testKapsoConversion() {
+  const valid = makeMessage("msg1");
+  const converted = kapsoToInternal(valid);
+  assert.deepEqual(converted, {
+    id: "msg1",
+    from: "50912345678",
+    type: "text",
+    text: { body: "Bonjour" },
+  });
 
-  // Test 4: message sans texte ignoré
-  const payload4 = {
-    message: {
-      id: "msg4",
-      type: "image",
-      from: "50912345678",
-    },
-    conversation: { phone_number: "50912345678" },
-  };
-  const result4 = kapsoToInternal(payload4);
-  assert.ok(!result4, "Message non textuel ignoré");
+  assert.equal(kapsoToInternal(makeMessage("out1", "Réponse", {
+    kapso: { direction: "outbound" },
+  })), null, "Les messages sortants sont ignorés");
 
-  // Test 5: message sans numéro ignoré (BSUID)
-  const payload5 = {
-    message: {
-      id: "msg5",
-      type: "text",
-      kapso: { direction: "inbound" },
-      text: { body: "Test" },
-    },
+  assert.equal(kapsoToInternal(makeMessage("reaction1", "", { type: "reaction" })), null);
+  assert.equal(kapsoToInternal(makeMessage("image1", "", { type: "image" })), null);
+  assert.equal(kapsoToInternal(makeMessage("", "Sans identifiant")), null);
+  assert.equal(kapsoToInternal({
+    message: { id: "no-phone", type: "text", text: { body: "Test" } },
     conversation: {},
-  };
-  const result5 = kapsoToInternal(payload5);
-  assert.ok(!result5, "Message sans numéro ignoré");
+  }), null);
 
-  // Test 6: numéro prioritaire depuis conversation.phone_number
-  const payload6 = {
-    message: {
-      id: "msg6",
-      type: "text",
-      kapso: { direction: "inbound" },
-      text: { body: "Test" },
-      from: "50911111111",
-    },
-    conversation: { phone_number: "50922222222" },
-  };
-  const result6 = kapsoToInternal(payload6);
-  assert.equal(result6.from, "50922222222", "Numéro conversation prioritaire");
+  const priority = makeMessage("priority");
+  priority.message.from = "50911111111";
+  priority.conversation.phone_number = "50922222222";
+  assert.equal(extractPhone(priority), "50922222222");
+  assert.equal(kapsoToInternal(priority).from, "50922222222");
 
-  console.log("OK : tests conversion Kapso → interne");
+  console.log("OK : conversion Kapso → interne");
 }
 
-// Tests unitaires de déduplication
-async function testIdempotency() {
-  assert.ok(!checkIdempotency("key1"), "Première occurrence acceptée");
-  assert.ok(checkIdempotency("key1"), "Doublon rejeté");
-  assert.ok(!checkIdempotency("key2"), "Autre clé acceptée");
-  assert.ok(checkIdempotency("key2"), "Doublon rejeté");
-  assert.ok(!checkIdempotency(null), "Clé null ignorée");
-
-  console.log("OK : tests idempotency");
+async function testIdempotencyStore() {
+  const store = new Set();
+  assert.equal(checkIdempotency("key1", store), false);
+  assert.equal(checkIdempotency("key1", store), true);
+  assert.equal(checkIdempotency("key2", store), false);
+  assert.equal(checkIdempotency(null, store), false);
+  assert.equal(checkIdempotency("", store), false);
+  console.log("OK : idempotence isolée");
 }
 
-// Tests HTTP réels
 async function testWebhookHTTP() {
-  const app = createApp({ WEBHOOK_SECRET: process.env.WEBHOOK_SECRET });
+  const processed = [];
+  const jobs = [];
+  const seenIds = new Set();
+  const learnedPhoneIds = [];
+  const app = createApp({
+    WEBHOOK_SECRET: SECRET,
+    seen: (id) => {
+      if (seenIds.has(id)) return true;
+      seenIds.add(id);
+      return false;
+    },
+    enqueue: (_phone, job) => {
+      const task = Promise.resolve().then(job);
+      jobs.push(task);
+    },
+    processMessage: async (message) => { processed.push(message); },
+    learnPhoneId: (id) => learnedPhoneIds.push(id),
+    logger: { error: (...args) => { throw new Error(args.map(String).join(" ")); } },
+  });
+
   const server = http.createServer(app);
-  await new Promise((resolve) => server.listen(0, resolve));
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
 
-  const secret = process.env.WEBHOOK_SECRET;
-
-  // Test 1: signature valide → 200
-  const payloadValid = {
-    message: {
-      id: "test1",
-      type: "text",
-      kapso: { direction: "inbound" },
-      text: { body: "Bonjour" },
-      from: "50912345678",
-    },
-    conversation: { phone_number: "50912345678" },
+  const drainJobs = async () => {
+    await Promise.all(jobs.splice(0));
   };
-  const bodyValid = JSON.stringify(payloadValid);
-  const sigValid = signBody(bodyValid, secret);
-  const res1 = await postWebhook(server, payloadValid, {
-    "X-Webhook-Event": "whatsapp.message.received",
-    "X-Webhook-Signature": sigValid,
-    "X-Idempotency-Key": "key-test1",
-  });
-  assert.equal(res1.status, 200, "Signature valide → 200");
 
-  // Test 2: signature invalide → 401
-  const res2 = await postWebhook(server, payloadValid, {
-    "X-Webhook-Event": "whatsapp.message.received",
-    "X-Webhook-Signature": "invalid-signature",
-    "X-Idempotency-Key": "key-test2",
-  });
-  assert.equal(res2.status, 401, "Signature invalide → 401");
+  try {
+    const validPayload = makeMessage("http-1");
+    let body = JSON.stringify(validPayload);
 
-  // Test 3: événement individuel (déjà testé dans Test 1, mais explicite)
-  // Test 4: événement batch avec deux messages
-  const payloadBatch = {
-    batch: true,
-    data: [
-      {
-        message: {
-          id: "batch1",
-          type: "text",
-          kapso: { direction: "inbound" },
-          text: { body: "Message 1" },
-          from: "50912345678",
-        },
-        conversation: { phone_number: "50912345678" },
-      },
-      {
-        message: {
-          id: "batch2",
-          type: "text",
-          kapso: { direction: "inbound" },
-          text: { body: "Message 2" },
-          from: "50912345678",
-        },
-        conversation: { phone_number: "50912345678" },
-      },
-    ],
-  };
-  const bodyBatch = JSON.stringify(payloadBatch);
-  const sigBatch = signBody(bodyBatch, secret);
-  const res4 = await postWebhook(server, payloadBatch, {
-    "X-Webhook-Event": "whatsapp.message.received",
-    "X-Webhook-Signature": sigBatch,
-    "X-Idempotency-Key": "key-batch",
-  });
-  assert.equal(res4.status, 200, "Batch → 200");
+    let response = await postWebhook(server, validPayload, webhookHeaders(body, "http-key-1"));
+    assert.equal(response.status, 200, "Signature valide");
+    await drainJobs();
+    assert.equal(processed.length, 1, "Le message entrant est effectivement traité");
 
-  // Test 5: événement non pris en charge → 200 sans traitement
-  const payloadOther = {
-    message: {
-      id: "other1",
-      type: "text",
-      kapso: { direction: "inbound" },
-      text: { body: "Test" },
-      from: "50912345678",
-    },
-    conversation: { phone_number: "50912345678" },
-  };
-  const bodyOther = JSON.stringify(payloadOther);
-  const sigOther = signBody(bodyOther, secret);
-  const res5 = await postWebhook(server, payloadOther, {
-    "X-Webhook-Event": "whatsapp.message.sent",
-    "X-Webhook-Signature": sigOther,
-    "X-Idempotency-Key": "key-other",
-  });
-  assert.equal(res5.status, 200, "Événement non pris en charge → 200");
+    response = await postWebhook(server, validPayload, {
+      "X-Webhook-Event": "whatsapp.message.received",
+      "X-Webhook-Signature": "invalid-signature",
+    });
+    assert.equal(response.status, 401, "Signature invalide rejetée");
 
-  // Test 6: message sortant avec kapso.direction → ignoré
-  const payloadOutbound = {
-    message: {
-      id: "outbound1",
-      type: "text",
+    response = await postWebhook(server, validPayload, {
+      "X-Webhook-Event": "whatsapp.message.received",
+    });
+    assert.equal(response.status, 401, "Signature absente rejetée");
+
+    const tamperedBody = JSON.stringify(makeMessage("tampered", "Texte modifié"));
+    response = await postWebhook(
+      server,
+      validPayload,
+      webhookHeaders(body, "tampered-key"),
+      tamperedBody,
+    );
+    assert.equal(response.status, 401, "Corps modifié après signature rejeté");
+
+    response = await postWebhook(server, makeMessage("http-1"), webhookHeaders(body, "new-key-same-message"));
+    assert.equal(response.status, 200);
+    await drainJobs();
+    assert.equal(processed.length, 1, "Le doublon SQLite simulé est ignoré même avec une autre clé");
+
+    response = await postWebhook(server, validPayload, webhookHeaders(body, "http-key-1"));
+    assert.equal(response.status, 200, "Même clé d'idempotence acceptée sans retraitement");
+    await drainJobs();
+    assert.equal(processed.length, 1);
+
+    const batch = {
+      batch: true,
+      data: [
+        makeMessage("batch-1", "Premier"),
+        { malformed: true },
+        makeMessage("batch-2", "Deuxième"),
+      ],
+    };
+    body = JSON.stringify(batch);
+    response = await postWebhook(server, batch, webhookHeaders(body, "batch-key"));
+    assert.equal(response.status, 200, "Batch valide accepté");
+    await drainJobs();
+    assert.equal(processed.length, 3, "Les éléments valides du batch sont traités");
+    
+    const malformedBatch = { batch: true, data: {} };
+    body = JSON.stringify(malformedBatch);
+    response = await postWebhook(server, malformedBatch, webhookHeaders(body, "malformed-batch"));
+    assert.equal(response.status, 400, "Batch mal formé rejeté");
+
+    const otherEvent = makeMessage("other-event");
+    body = JSON.stringify(otherEvent);
+    response = await postWebhook(server, otherEvent, {
+      ...webhookHeaders(body, "other-event-key"),
+      "X-Webhook-Event": "whatsapp.message.sent",
+    });
+    assert.equal(response.status, 200, "Événement non pris en charge acquitté");
+    await drainJobs();
+    assert.equal(processed.length, 3, "Événement non pris en charge non traité");
+
+    const outbound = makeMessage("outbound", "Réponse", {
       kapso: { direction: "outbound" },
-      text: { body: "Réponse" },
-      from: "50912345678",
-    },
-    conversation: { phone_number: "50912345678" },
-  };
-  const bodyOutbound = JSON.stringify(payloadOutbound);
-  const sigOutbound = signBody(bodyOutbound, secret);
-  const res6 = await postWebhook(server, payloadOutbound, {
-    "X-Webhook-Event": "whatsapp.message.received",
-    "X-Webhook-Signature": sigOutbound,
-    "X-Idempotency-Key": "key-outbound",
-  });
-  assert.equal(res6.status, 200, "Message sortant → 200 (ignoré)");
+    });
+    body = JSON.stringify(outbound);
+    response = await postWebhook(server, outbound, webhookHeaders(body, "outbound-key"));
+    assert.equal(response.status, 200);
+    await drainJobs();
+    assert.equal(processed.length, 3, "Message sortant ignoré");
 
-  // Test 7: message entrant valide (déjà testé, mais explicite)
-  // Test 8: doublon → 200 (déjà traité)
-  const res8 = await postWebhook(server, payloadValid, {
-    "X-Webhook-Event": "whatsapp.message.received",
-    "X-Webhook-Signature": sigValid,
-    "X-Idempotency-Key": "key-test1", // même clé
-  });
-  assert.equal(res8.status, 200, "Doublon → 200 (déjà traité)");
+    const withPhoneId = {
+      ...makeMessage("learn-phone"),
+      phone_number_id: "test-phone-number-id",
+    };
+    body = JSON.stringify(withPhoneId);
+    response = await postWebhook(server, withPhoneId, webhookHeaders(body, "learn-phone-key"));
+    assert.equal(response.status, 200);
+    await drainJobs();
+    assert.deepEqual(learnedPhoneIds, ["test-phone-number-id"]);
 
-  await new Promise((resolve) => server.close(resolve));
+    const isolatedApp = createApp({
+      WEBHOOK_SECRET: SECRET,
+      seen: () => false,
+      enqueue: (_phone, job) => { jobs.push(Promise.resolve().then(job)); },
+      processMessage: async (message) => { processed.push(message); },
+      logger: console,
+    });
+    const isolatedServer = http.createServer(isolatedApp);
+    await new Promise((resolve, reject) => {
+      isolatedServer.once("error", reject);
+      isolatedServer.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      body = JSON.stringify(makeMessage("isolated"));
+      response = await postWebhook(isolatedServer, makeMessage("isolated"), webhookHeaders(body, "http-key-1"));
+      assert.equal(response.status, 200, "Les clés d'idempotence sont isolées par instance");
+      await drainJobs();
+    } finally {
+      await new Promise((resolve) => isolatedServer.close(resolve));
+    }
 
-  console.log("OK : tests HTTP webhook");
+    console.log("OK : tests HTTP webhook, signatures, injection et déduplication");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 }
 
-// Suite de tests
-(async () => {
-  await testKapsoToInternal();
-  await testIdempotency();
-  await testWebhookHTTP();
-  console.log("OK : tous les tests server passent");
-})();
+await testKapsoConversion();
+await testIdempotencyStore();
+await testWebhookHTTP();
+console.log("OK : tous les tests server sont définis et exécutés par ce fichier.");
