@@ -269,12 +269,10 @@ export function createApp(deps = {}) {
 // Export pour tests unitaires
 export { kapsoToInternal, extractPhone, checkIdempotency };
 
-// Démarrage serveur uniquement si exécuté directement (pas importé pour tests)
-if (import.meta.url === `file://${process.argv[1]}`) {
-  process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
-  app.listen(PORT, () => {
-    console.log(`Agent ID9 sur le port ${PORT}`);
-    detectPhoneId();
-    startReminders(graph);
-  });
-}
+// Démarrage serveur (retiré la condition import.meta.url qui ne fonctionne pas sous Windows)
+process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
+app.listen(PORT, () => {
+  console.log(`Agent ID9 sur le port ${PORT}`);
+  detectPhoneId();
+  startReminders(graph);
+});
