@@ -4,6 +4,7 @@ import { handleMessage } from "./agent.js";
 import { seen, isMuted, unmute, getSetting, setSetting } from "./db.js";
 import { startReminders } from "./reminders.js";
 import { config as C } from "./config.js";
+import { pathToFileURL } from "node:url";
 
 const { KAPSO_API_KEY, PHONE_NUMBER_ID, WEBHOOK_SECRET, OWNER_PHONE, PORT = 3000 } = process.env;
 for (const [k, v] of Object.entries({ KAPSO_API_KEY, WEBHOOK_SECRET })) {
@@ -269,10 +270,12 @@ export function createApp(deps = {}) {
 // Export pour tests unitaires
 export { kapsoToInternal, extractPhone, checkIdempotency };
 
-// Démarrage serveur (retiré la condition import.meta.url qui ne fonctionne pas sous Windows)
-process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
-app.listen(PORT, () => {
-  console.log(`Agent ID9 sur le port ${PORT}`);
-  detectPhoneId();
-  startReminders(graph);
-});
+// Démarrer uniquement lorsque ce fichier est exécuté directement.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
+  app.listen(PORT, () => {
+    console.log(`Agent ID9 sur le port ${PORT}`);
+    detectPhoneId();
+    startReminders(graph);
+  });
+}
