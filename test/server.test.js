@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
-import {
+// Isoler SQLite dans une base mémoire avant tout import du serveur et de src/db.js.
+process.env.DB_PATH = ":memory:";
+
+const {
   createApp,
   kapsoToInternal,
   extractPhone,
   checkIdempotency,
-} from "../src/server.js";
+} = await import("../src/server.js");
 
 const SECRET = "test-secret-12345678";
 
