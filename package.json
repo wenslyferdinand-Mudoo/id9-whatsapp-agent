@@ -1,0 +1,19 @@
+{
+  "name": "id9-whatsapp-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/booking.test.js && node test/agent.test.js && node test/gemini.test.js && node test/fallback.test.js"
+  },
+  "engines": {
+    "node": ">=20.6"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "luxon": "^3.7.2"
+  }
+}

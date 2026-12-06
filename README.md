@@ -1,0 +1,57 @@
+# Agent WhatsApp de prise de rendez-vous — ID9 Agency (via Kapso)
+
+Un client écrit sur WhatsApp, l'IA (Gemini gratuit ou Claude) propose des créneaux réels, attend un « oui », puis réserve.
+Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les prix, devis et plaintes.
+
+## Fonctionnement
+- `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, file par client, anti-abus, repli en cas d'erreur)
+- `src/agent.js` : Gemini (palier gratuit) ou Claude + 5 outils (créneaux, réserver, lister, annuler, passer la main). Le numéro du client vient du serveur, jamais du modèle.
+- `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)
+- `src/reminders.js` : rappels J-1 par template (optionnel)
+- `src/config.js` : **à adapter** — horaires, services, durée, fuseau (par défaut Port-au-Prince)
+- `test/` : `npm test` (créneaux, boucle de l'agent avec faux Claude, relais, rappels)
+- `.agents/skills/` : skills Kapso installés (`integrate`, `automate`, `observe`, `calling`) — à relire avant usage
+
+## Mise en route
+1. `npm install`, puis `cp .env.example .env` et remplis `KAPSO_API_KEY`, `WEBHOOK_SECRET` (inventé) et `GEMINI_API_KEY`
+   (gratuite : aistudio.google.com/api-keys → Create API key). Pour utiliser Claude à la place : `ANTHROPIC_API_KEY`
+   (payant, console.anthropic.com) et laisse `GEMINI_API_KEY` vide.
+   - Clé Kapso : tableau de bord → API keys.
+   - `PHONE_NUMBER_ID` est optionnel : l'agent le détecte via Kapso au démarrage, ou à défaut au premier message reçu.
+     Pour le voir quand même : `kapso whatsapp numbers list` (CLI Kapso) ou `curl -s https://api.kapso.ai/platform/v1/whatsapp/phone_numbers -H "X-API-Key: TA_CLE"`.
+2. Adapte `src/config.js` (horaires, services).
+3. `npm test`, puis `node --env-file=.env src/server.js`.
+4. Expose en HTTPS : `cloudflared tunnel --url http://localhost:3000` (test) ou un hébergeur (ci-dessous).
+5. Dans Kapso, sur le numéro : webhook de type **meta** vers `https://TON-DOMAINE/webhook`, même `secret_key` que `WEBHOOK_SECRET`.
+   Un seul webhook meta par numéro. Ne configure rien directement chez Meta.
+6. Écris au numéro depuis un autre téléphone.
+
+## Déploiement
+SQLite est un fichier : il faut un **disque persistant** (volume Fly.io / Railway, ou un petit VPS),
+sinon les rendez-vous disparaissent à chaque redéploiement. Mets `DB_PATH=/data/data.db` (chemin du volume),
+les variables du `.env` dans l'hébergeur, commande de démarrage `npm start`, puis mets à jour l'URL du webhook dans Kapso.
+Garde **une seule instance** (la file d'attente et le anti-abus sont en mémoire).
+
+## Rappels J-1 (optionnel)
+Crée un template WhatsApp (catégorie *Utility*, langue fr) nommé par ex. `rappel_rdv` :
+`Bonjour {{1}}, rappel de votre rendez-vous avec ID9 Agency : {{2}} à {{3}}. Répondez à ce message pour le modifier ou l'annuler.`
+Une fois approuvé, mets `REMINDER_TEMPLATE=rappel_rdv` dans `.env`. Les RDV pris moins de 24 h à l'avance n'ont pas de rappel.
+
+## Utiliser Gemini ET Claude
+Remplis les deux clés : Gemini (gratuit) répond en premier ; s'il échoue (quota dépassé, panne), Claude prend le relais
+automatiquement pour ce message (et inversement avec `LLM_PROVIDER=claude`). Si Claude n'a pas de crédit, le secours échoue
+simplement et le client reçoit un message d'excuse. Conseil : `FALLBACK_MODEL=claude-haiku-5-5` pour limiter le coût du secours.
+
+## IA gratuite : ce qu'il faut savoir
+- Sur le palier gratuit de Gemini, Google indique que les contenus peuvent servir à améliorer ses produits
+  (le palier payant non). L'agent ne demande que le nom du client, mais préviens tes clients si besoin.
+- Quotas limités et variables selon le modèle (voir aistudio.google.com/rate-limit). En cas de dépassement (erreur 429),
+  l'agent réessaie 2 fois puis s'excuse auprès du client. Si ça arrive souvent : modèle plus léger via `MODEL=gemini-3.5-flash-lite`, ou palier payant.
+- Modèle par défaut : `gemini-3.5-flash` (changeable avec `MODEL`).
+
+## Comportements à connaître
+- Passage de relais : le bot se tait 12 h pour ce client (l'équipe répond depuis Kapso / l'app). Le client peut écrire « bot » ou « rdv » pour le réactiver.
+- Limite : 2 rendez-vous à venir par numéro ; 20 messages / 10 min par client.
+- Hors fenêtre de 24 h, WhatsApp n'autorise que les templates : l'alerte `OWNER_PHONE` n'arrive que si ton numéro a écrit au bot récemment.
+- Les messages sans numéro (identifiant BSUID) sont ignorés pour l'instant.
+- Pas de synchro Google Calendar. Rien n'a été testé avec les vrais services Kapso / Claude (pas de clés ici).
