@@ -8,8 +8,8 @@ process.env.PORT = "0"; // port aléatoire pour tests
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
-import { _setClient } from "../src/agent.js";
-import { createApp, kapsoToInternal, extractPhone, checkIdempotency } from "../src/server.js";
+const { _setClient } = await import("../src/agent.js");
+const { createApp, kapsoToInternal, checkIdempotency } = await import("../src/server.js");
 
 // Mock agent pour éviter d'appeler Gemini
 _setClient({
