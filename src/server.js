@@ -132,6 +132,22 @@ async function process_(message) {
   if (isMuted(phone)) return;
 
   const limit = rate(phone);
+  if (limit === "drop") return;
+  if (limit === "warn")
+    return sendText(phone, "Vous m'écrivez très vite 🙂 Patientez quelques minutes ou l'équipe vous répondra.");
+  if (message.type !== "text")
+    return sendText(phone, "Merci de m'écrire votre demande en message texte 🙏");
+
+  try {
+    const { reply, events } = await handleMessage({ phone, text: message.text.body });
+    await sendText(phone, reply);
+    await notifyOwner(phone, events);
+  } catch (error) {
+    console.error("handleMessage :", error.status ?? "", error.message);
+    await sendText(phone, "Désolé, j'ai un souci technique. Un membre de l'équipe vous répondra bientôt 🙏");
+    await notifyOwner(phone, [{ type: "error", message: String(error.message).slice(0, 120) }]);
+  }
+}
 
 const defaultIdempotencyKeys = new Set();
 export function checkIdempotency(key, store = defaultIdempotencyKeys) {
