@@ -115,6 +115,7 @@ async function process_(message) {
   if (limit === "drop") return;
   if (limit === "warn")
     return sendText(phone, "Vous m'écrivez très vite 🙂 Patientez quelques minutes ou l'équipe vous répondra.");
+
   if (message.type !== "text")
     return sendText(phone, "Merci de m'écrire votre demande en message texte 🙏");
 
@@ -144,10 +145,11 @@ export function checkIdempotency(key, store = defaultIdempotencyKeys) {
 
 export function extractPhone(payload) {
   const raw = payload?.conversation?.phone_number || payload?.message?.from || null;
-  // Kapso peut envoyer le numéro formaté (« +509 31 63 4848 ») : on garde les chiffres
-  // pour qu'un même client ait toujours la même identité (historique, RDV, rate-limit).
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  return raw.replace(/\D/g, "") || null;
+  // Accepte un numéro formaté, mais rejette les identifiants alphanumériques (ex. BSUID).
+  if (typeof raw !== "string" || !raw.trim() || !/^\+?[\d\s().-]+$/.test(raw)) return null;
+  const digits = raw.replace(/\D/g, "");
+  // Un numéro international E.164 contient au maximum 15 chiffres.
+  return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 
 export function kapsoToInternal(payload) {
