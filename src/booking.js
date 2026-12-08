@@ -94,12 +94,13 @@ export function dueReminders(at_ = DateTime.utc()) {
     .filter((r) => DateTime.fromSQL(r.created_at, { zone: "utc" }) <= DateTime.fromISO(r.start_utc).minus({ hours: hoursBefore }))
     .map((r) => ({ ...fmt(r), phone: r.phone, name: r.name }));
 }
-export const markReminded = (id) => db.prepare("update appointments set reminder_sent=1 where id=?").run(id);
-/** Compte un échec d'envoi. Renvoie le nombre de tentatives. Sans effet si déjà envoyé. */
+export const markReminded = (id) =>
+  db.prepare("update appointments set reminder_sent=1, reminder_last_error=null where id=?").run(id);
+/** Compte un échec d'envoi. Renvoie le nombre de tentatives (0 si déjà envoyé ou plafond atteint). */
 export function markReminderFailed(id, error) {
   return (
     db
-      .prepare("update appointments set reminder_attempts=reminder_attempts+1, reminder_last_error=? where id=? and reminder_sent=0 returning reminder_attempts")
-      .get(error ?? null, id)?.reminder_attempts ?? 0
+      .prepare("update appointments set reminder_attempts=reminder_attempts+1, reminder_last_error=? where id=? and reminder_sent=0 and reminder_attempts<? returning reminder_attempts")
+      .get(error ?? null, id, MAX_REMINDER_ATTEMPTS)?.reminder_attempts ?? 0
   );
 }

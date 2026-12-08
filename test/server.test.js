@@ -96,6 +96,24 @@ async function testKapsoConversion() {
   assert.equal(extractPhone(priority), "50922222222");
   assert.equal(kapsoToInternal(priority).from, "50922222222");
 
+  // numéro formaté (« +509 31 63 4848 ») : normalisé en chiffres pour une identité stable
+  const formatted = makeMessage("formatted");
+  formatted.conversation.phone_number = "+509 31 63 4848";
+  assert.equal(extractPhone(formatted), "50931634848");
+  assert.equal(kapsoToInternal(formatted).from, "50931634848");
+  assert.equal(extractPhone({ conversation: {}, message: { from: "abc" } }), null, "sans chiffres -> ignoré");
+  assert.equal(extractPhone({ conversation: {}, message: { from: "abc123xyz" } }), null, "identifiant alphanumérique contenant des chiffres -> ignoré");
+  assert.equal(kapsoToInternal({
+    message: {
+      id: "bsuid",
+      type: "text",
+      kapso: { direction: "inbound" },
+      text: { body: "Bonjour" },
+      from: "abc123xyz",
+    },
+    conversation: {},
+  }), null, "un identifiant alphanumérique ne devient pas une identité téléphonique");
+
   console.log("OK : conversion Kapso → interne");
 }
 

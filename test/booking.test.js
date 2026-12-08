@@ -42,6 +42,7 @@ assert.equal(markReminderFailed(idR, "template refusé"), 2);
 assert.ok(dueReminders().some((x) => x.id === idR), "encore éligible avant 3 échecs");
 assert.equal(markReminderFailed(idR, "template refusé"), 3);
 assert.ok(!dueReminders().some((x) => x.id === idR), "abandonné après 3 échecs");
+assert.equal(markReminderFailed(idR, "encore"), 0, "le compteur est borné à 3");
 
 const startR2 = DateTime.utc().plus({ hours: 11 });
 const rowR2 = insR.run("50988888888", "Envoyé", "shooting", startR2.toISO(), startR2.plus({ minutes: 30 }).toISO(), created);
