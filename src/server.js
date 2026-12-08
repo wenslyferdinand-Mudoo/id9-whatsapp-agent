@@ -90,7 +90,6 @@ function rate(phone) {
   hits.set(phone, list);
   return list.length <= max ? "ok" : list.length === max + 1 ? "warn" : "drop";
 }
-
 const queues = new Map();
 const enqueue = (phone, job) => {
   const next = (queues.get(phone) ?? Promise.resolve()).then(job).catch((error) => console.error(error));
