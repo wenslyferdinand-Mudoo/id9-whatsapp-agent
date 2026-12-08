@@ -9,6 +9,8 @@ process.env.ANTHROPIC_API_KEY = "test-claude-key";
 const assert = (await import("node:assert/strict")).default;
 const { handleMessage, _setGemini, _setClient, _setChatFetch } = await import("../src/agent.js");
 const { isMuted } = await import("../src/db.js");
+const { DateTime } = await import("luxon");
+const { config: C } = await import("../src/config.js");
 
 // Ordre attendu avec toutes les clés : gemini (principal) -> groq -> openrouter -> openai -> claude
 const okText = (text) => ({ ok: true, json: async () => ({ choices: [{ message: { role: "assistant", content: text } }] }) });
@@ -213,5 +215,40 @@ for (const id of ["h-absent", "h-vide", "h-blanc", "b-absent", "b-vide", "b-nono
 const validResult = mixedFollowUp.find((m) => m.tool_call_id === "ok1");
 assert.ok(!/malformés|absents/.test(validResult.content), "l'appel valide reçoit un vrai résultat métier");
 assert.match(validResult.content, /rendez_vous/, "list_my_appointments exécuté normalement");
+
+// 12) Objets vides et champs obligatoires manquants : runTool refuse, aucune mutation,
+//     aucun mute. Un book_appointment complet dans le même lot fonctionne.
+let bookDay = DateTime.now().setZone(C.timezone).plus({ days: 3 });
+while (!C.hours[bookDay.weekday]) bookDay = bookDay.plus({ days: 1 });
+const bookDate = bookDay.toISODate();
+reset(geminiFail(429), {
+  groq: [
+    okToolCalls([
+      { id: "hf1", type: "function", function: { name: "handoff_to_human", arguments: "{}" } },
+      { id: "hf2", type: "function", function: { name: "handoff_to_human", arguments: JSON.stringify({ reason: "   " }) } },
+      { id: "bk1", type: "function", function: { name: "book_appointment", arguments: "{}" } },
+      { id: "bk2", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ service_id: "consultation", date: bookDate, time: "10:00" }) } },
+      { id: "sl1", type: "function", function: { name: "get_available_slots", arguments: "{}" } },
+      { id: "ca1", type: "function", function: { name: "cancel_appointment", arguments: "{}" } },
+      { id: "bk3", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ name: "Client Test", service_id: "consultation", date: bookDate, time: "10:00" }) } },
+    ]),
+    okText("Traitement terminé"),
+  ],
+});
+r = await say("p12");
+assert.equal(r.reply, "Traitement terminé");
+assert.ok(!isMuted("p12"), "handoff invalide : aucun mute posé");
+assert.ok(!r.events.some((e) => e.type === "handoff"), "aucun événement handoff");
+assert.equal(r.events.filter((e) => e.type === "booking").length, 1, "seule la réservation valide est créée");
+const reqFollowUp = callsTo("groq")[1].body.messages.filter((m) => m.role === "tool");
+assert.equal(reqFollowUp.length, 7);
+for (const id of ["hf1", "hf2", "bk1", "bk2", "sl1", "ca1"]) {
+  const msg = reqFollowUp.find((m) => m.tool_call_id === id);
+  assert.ok(msg, `tool_result présent pour ${id}`);
+  assert.match(msg.content, /manquants/, `erreur explicite pour ${id}`);
+}
+const validBook = reqFollowUp.find((m) => m.tool_call_id === "bk3");
+assert.match(validBook.content, /"ok":true/, "book_appointment valide exécuté");
+assert.match(validBook.content, /rendez_vous/, "réservation retournée au modèle");
 
 console.log("OK : moteur multi-fournisseurs (ordre, erreurs, tool_calls, mutated)");
