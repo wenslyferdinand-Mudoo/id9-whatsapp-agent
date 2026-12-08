@@ -1,7 +1,8 @@
 process.env.DB_PATH = ":memory:";
 const assert = (await import("node:assert/strict")).default;
 const { DateTime } = await import("luxon");
-const { availableSlots, book, cancel, listUpcoming } = await import("../src/booking.js");
+const { availableSlots, book, cancel, listUpcoming, dueReminders, markReminderFailed, markReminded } = await import("../src/booking.js");
+const db = (await import("../src/db.js")).default;
 const { config: C } = await import("../src/config.js");
 
 // prochain jour ouvré d'au moins 2 jours
@@ -28,4 +29,25 @@ assert.equal(cancel({ phone: "50900000002", id: r1.rendez_vous.id }).error !== u
 assert.ok(cancel({ phone: "50900000001", id: r1.rendez_vous.id }).ok);
 assert.ok(availableSlots(date).slots.includes("10:00"), "créneau libéré");
 assert.equal(listUpcoming("50900000001").length, 0);
+
+// rappels : éligible, 3 échecs max, jamais renvoyé après envoi
+const startR = DateTime.utc().plus({ hours: 10 });
+const insR = db.prepare("insert into appointments(phone,name,service,start_utc,end_utc,created_at) values (?,?,?,?,?,?)");
+const created = DateTime.utc().minus({ days: 2 }).toSQL({ includeOffset: false });
+const rowR = insR.run("50999999999", "Rappel", "consultation", startR.toISO(), startR.plus({ minutes: 30 }).toISO(), created);
+const idR = Number(rowR.lastInsertRowid);
+assert.ok(dueReminders().some((x) => x.id === idR), "RDV éligible au rappel");
+assert.equal(markReminderFailed(idR, "template refusé"), 1);
+assert.equal(markReminderFailed(idR, "template refusé"), 2);
+assert.ok(dueReminders().some((x) => x.id === idR), "encore éligible avant 3 échecs");
+assert.equal(markReminderFailed(idR, "template refusé"), 3);
+assert.ok(!dueReminders().some((x) => x.id === idR), "abandonné après 3 échecs");
+
+const startR2 = DateTime.utc().plus({ hours: 11 });
+const rowR2 = insR.run("50988888888", "Envoyé", "shooting", startR2.toISO(), startR2.plus({ minutes: 30 }).toISO(), created);
+const idR2 = Number(rowR2.lastInsertRowid);
+markReminded(idR2);
+assert.ok(!dueReminders().some((x) => x.id === idR2), "un rappel envoyé n'est jamais reproposé");
+assert.equal(markReminderFailed(idR2, "trop tard"), 0, "un rappel envoyé ne peut plus échouer");
+
 console.log("OK : tous les tests passent");

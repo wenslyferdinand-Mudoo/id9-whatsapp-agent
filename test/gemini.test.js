@@ -4,7 +4,7 @@ process.env.GEMINI_API_KEY = "test";
 const assert = (await import("node:assert/strict")).default;
 const { DateTime } = await import("luxon");
 const { config: C } = await import("../src/config.js");
-const { handleMessage, _setGemini } = await import("../src/agent.js");
+const { handleMessage, _setGemini, geminiHttp } = await import("../src/agent.js");
 const { listUpcoming } = await import("../src/booking.js");
 const { isMuted } = await import("../src/db.js");
 
@@ -52,5 +52,23 @@ assert.ok(isMuted("50922222222"));
 calls = fake([{ candidates: [], promptFeedback: { blockReason: "SAFETY" } }]);
 const b = await handleMessage({ phone: "50933333333", text: "..." });
 assert.match(b.reply, /souci technique/);
+
+// 5) timeout HTTP : une requête Gemini bloquée échoue sans retry multiplicateur
+const realFetch = globalThis.fetch;
+let fetchCalls = 0;
+globalThis.fetch = (url, opts) => {
+  fetchCalls++;
+  // le setTimeout garde la boucle d'événements vivante le temps de l'abort
+  return new Promise((_, reject) => {
+    const guard = setTimeout(() => reject(new Error("abort jamais reçu")), 1000);
+    opts.signal.addEventListener("abort", () => { clearTimeout(guard); reject(opts.signal.reason); });
+  });
+};
+try {
+  await assert.rejects(geminiHttp({ contents: [] }, "gemini-3.5-flash", 50), "Le timeout doit faire échouer la requête");
+} finally {
+  globalThis.fetch = realFetch;
+}
+assert.equal(fetchCalls, 1, "Un timeout n'est pas retenté (pas de multiplication des attentes)");
 
 console.log("OK : tests Gemini passent");

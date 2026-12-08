@@ -14,8 +14,12 @@ const DEFAULT_MODEL = { gemini: "gemini-3.5-flash", claude: "claude-sonnet-5-5" 
 // MODEL = modèle du fournisseur principal ; FALLBACK_MODEL = modèle du secours
 const modelFor = (p) => (p === PROVIDER ? process.env.MODEL : process.env.FALLBACK_MODEL) || DEFAULT_MODEL[p];
 
+// Timeout des appels IA : une API muette ne doit pas immobiliser la file du client.
+const ANTHROPIC_OPTIONS = { timeout: 15_000, maxRetries: 1 };
+const GEMINI_TIMEOUT_MS = 15_000;
+
 let client = null;
-const getClient = () => (client ??= new Anthropic()); // lit ANTHROPIC_API_KEY
+export const getClient = () => (client ??= new Anthropic(ANTHROPIC_OPTIONS)); // lit ANTHROPIC_API_KEY
 export const _setClient = (c) => (client = c); // pour les tests
 
 const tools = [
@@ -121,18 +125,25 @@ function runTool(name, input, ctx) {
       return availableSlots(input.date);
     case "book_appointment": {
       const r = book({ phone: ctx.phone, name: input.name, serviceId: input.service_id, date: input.date, time: input.time });
-      if (r.ok) ctx.events.push({ type: "booking", ...r.rendez_vous, name: input.name });
+      if (r.ok) {
+        ctx.events.push({ type: "booking", ...r.rendez_vous, name: input.name });
+        ctx.mutated = true;
+      }
       return r;
     }
     case "list_my_appointments":
       return { rendez_vous: listUpcoming(ctx.phone) };
     case "cancel_appointment": {
       const r = cancel({ phone: ctx.phone, id: input.appointment_id });
-      if (r.ok) ctx.events.push({ type: "cancel", id: input.appointment_id });
+      if (r.ok) {
+        ctx.events.push({ type: "cancel", id: input.appointment_id });
+        ctx.mutated = true;
+      }
       return r;
     }
     case "handoff_to_human":
       ctx.events.push({ type: "handoff", reason: input.reason });
+      ctx.mutated = true; // change le comportement de l'agent (muet) : pas de fallback non plus
       return { ok: true };
     default:
       return { error: "Outil inconnu." };
@@ -158,13 +169,14 @@ async function turnClaude(ctx, history, text, model) {
 }
 
 // ---------- Gemini ----------
-async function geminiHttp(body, model) {
+export async function geminiHttp(body, model, timeoutMs = GEMINI_TIMEOUT_MS) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   for (let attempt = 0; ; attempt++) {
     const r = await fetch(url, {
       method: "POST",
       headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (r.ok) return r.json();
     // palier gratuit : 429 (quota) ou 5xx passagers -> on réessaie 2 fois
@@ -215,25 +227,39 @@ async function turnGemini(ctx, history, text, model) {
 export async function handleMessage({ phone, text }) {
   text = String(text).slice(0, 1000);
   const history = loadHistory(phone);
-  const ctx = { phone, events: [] };
   let reply = "";
   let lastErr = null;
+  let events = [];
   for (const p of ORDER) {
+    // Contexte isolé par fournisseur : si une mutation métier a été exécutée, on ne retente
+    // pas avec l'autre fournisseur (risque de double réservation) et on garde ses événements.
+    const ctx = { phone, events: [], mutated: false };
     try {
       reply = await (p === "gemini" ? turnGemini : turnClaude)(ctx, history, text, modelFor(p));
-      if (reply) break;
+      if (reply) {
+        events = ctx.events;
+        break;
+      }
       console.warn(`${p} : réponse vide`);
+      if (ctx.mutated) {
+        events = ctx.events;
+        break;
+      }
     } catch (e) {
       lastErr = e;
       console.error(`${p} a échoué (${e.status ?? ""} ${e.message})${p !== ORDER.at(-1) ? " -> secours" : ""}`);
+      if (ctx.mutated) {
+        events = ctx.events;
+        break;
+      }
     }
   }
-  if (!reply && lastErr) throw lastErr;
-
-  if (ctx.events.some((e) => e.type === "handoff")) mute(phone, C.handoffMuteHours);
+  if (!reply && lastErr && !events.length) throw lastErr;
   if (!reply) reply = "Désolé, j'ai eu un souci technique. Un membre de l'équipe vous répondra bientôt.";
+
+  if (events.some((e) => e.type === "handoff")) mute(phone, C.handoffMuteHours);
 
   // On ne garde que les tours texte (évite les blocs d'outils orphelins)
   saveHistory(phone, [...history, { role: "user", content: text }, { role: "assistant", content: reply }]);
-  return { reply, events: ctx.events };
+  return { reply, events };
 }

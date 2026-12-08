@@ -21,9 +21,15 @@ create table if not exists seen_messages(wa_id text primary key, created_at text
 create table if not exists history(phone text primary key, json text not null, updated_at text default current_timestamp);
 `);
 
-// migration douce pour une base créée avant les rappels
-if (!db.prepare("pragma table_info(appointments)").all().some((c) => c.name === "reminder_sent"))
-  db.exec("alter table appointments add column reminder_sent integer not null default 0");
+// migrations douces pour une base créée avant les rappels (colonnes ajoutées sans perte)
+const apptCols = db.prepare("pragma table_info(appointments)").all().map((c) => c.name);
+for (const [col, ddl] of [
+  ["reminder_sent", "alter table appointments add column reminder_sent integer not null default 0"],
+  ["reminder_attempts", "alter table appointments add column reminder_attempts integer not null default 0"],
+  ["reminder_last_error", "alter table appointments add column reminder_last_error text"],
+]) {
+  if (!apptCols.includes(col)) db.exec(ddl);
+}
 
 export const mute = (phone, hours) =>
   db.prepare("insert into muted(phone,until_utc) values(?,?) on conflict(phone) do update set until_utc=excluded.until_utc")
