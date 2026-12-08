@@ -4,7 +4,8 @@ Un client écrit sur WhatsApp, l'IA (Gemini gratuit ou Claude) propose des crén
 Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les prix, devis et plaintes.
 
 ## Fonctionnement
-- `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, file par client, anti-abus, repli en cas d'erreur)
+- `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur)
+- `src/consent.js` : activation volontaire avec `ID9`, acceptation `OUI`, refus/arrêt `NON` ou `STOP` ; les contacts inactifs ne reçoivent aucune réponse automatique
 - `src/agent.js` : Gemini (palier gratuit) ou Claude + 5 outils (créneaux, réserver, lister, annuler, passer la main). Le numéro du client vient du serveur, jamais du modèle.
 - `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)
 - `src/reminders.js` : rappels J-1 par template (optionnel)
@@ -53,6 +54,13 @@ Ordre par défaut : `gemini` → `groq` → `openrouter` → `openai` → `claud
 - Quotas limités et variables selon le modèle (voir aistudio.google.com/rate-limit). En cas de dépassement (erreur 429),
   l'agent réessaie 2 fois puis s'excuse auprès du client. Si ça arrive souvent : modèle plus léger via `MODEL=gemini-3.5-flash-lite`, ou palier payant.
 - Modèle par défaut : `gemini-3.5-flash` (changeable avec `MODEL`).
+
+## Consentement WhatsApp (usage personnel et professionnel)
+- Par défaut, l'agent ignore tous les messages entrants : il ne répond pas aux messages personnels ou spontanés.
+- Le contact doit envoyer exactement `ID9` pour recevoir une demande de consentement.
+- `OUI` active l'assistant pour ce numéro ; `NON` refuse ; `STOP` arrête l'assistance.
+- Après un refus ou un arrêt, l'agent reste silencieux jusqu'à une nouvelle commande `ID9`.
+- Le statut (`inactive`, `awaiting_consent`, `active`, `declined`) est conservé dans SQLite, séparément pour chaque numéro.
 
 ## Comportements à connaître
 - Passage de relais : le bot se tait 12 h pour ce client (l'équipe répond depuis Kapso / l'app). Le client peut écrire « bot » ou « rdv » pour le réactiver.
