@@ -143,7 +143,11 @@ export function checkIdempotency(key, store = defaultIdempotencyKeys) {
 }
 
 export function extractPhone(payload) {
-  return payload?.conversation?.phone_number || payload?.message?.from || null;
+  const raw = payload?.conversation?.phone_number || payload?.message?.from || null;
+  // Kapso peut envoyer le numéro formaté (« +509 31 63 4848 ») : on garde les chiffres
+  // pour qu'un même client ait toujours la même identité (historique, RDV, rate-limit).
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  return raw.replace(/\D/g, "") || null;
 }
 
 export function kapsoToInternal(payload) {
