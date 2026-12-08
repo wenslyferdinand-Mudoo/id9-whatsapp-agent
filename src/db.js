@@ -17,6 +17,11 @@ create table if not exists appointments(
 create unique index if not exists uniq_slot on appointments(start_utc) where status='confirmed';
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists muted(phone text primary key, until_utc text not null);
+create table if not exists contact_consent(
+  phone text primary key,
+  status text not null check(status in ('inactive','awaiting_consent','active','declined')),
+  updated_at text not null default current_timestamp
+);
 create table if not exists seen_messages(wa_id text primary key, created_at text default current_timestamp);
 create table if not exists history(phone text primary key, json text not null, updated_at text default current_timestamp);
 `);
@@ -57,3 +62,15 @@ export default db;
 export const getSetting = (k) => db.prepare("select value from settings where key=?").get(k)?.value;
 export const setSetting = (k, v) =>
   db.prepare("insert into settings(key,value) values(?,?) on conflict(key) do update set value=excluded.value").run(k, v);
+
+
+const CONTACT_STATUSES = new Set(["inactive", "awaiting_consent", "active", "declined"]);
+export const getContactStatus = (phone) =>
+  db.prepare("select status from contact_consent where phone=?").get(phone)?.status ?? "inactive";
+export const setContactStatus = (phone, status) => {
+  if (!CONTACT_STATUSES.has(status)) throw new Error("Statut de consentement invalide.");
+  return db.prepare(
+    "insert into contact_consent(phone,status,updated_at) values(?,?,current_timestamp) " +
+    "on conflict(phone) do update set status=excluded.status, updated_at=current_timestamp"
+  ).run(phone, status);
+};
