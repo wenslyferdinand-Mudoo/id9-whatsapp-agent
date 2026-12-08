@@ -4,15 +4,47 @@ import { config as C } from "./config.js";
 import { availableSlots, book, cancel, listUpcoming } from "./booking.js";
 import { loadHistory, saveHistory, mute } from "./db.js";
 
-// Fournisseur d'IA : Gemini (palier gratuit) si GEMINI_API_KEY est défini, sinon Claude. Forçable avec LLM_PROVIDER.
-const PROVIDER = process.env.LLM_PROVIDER || (process.env.GEMINI_API_KEY ? "gemini" : "claude");
-// Secours automatique : si l'autre fournisseur a aussi une clé, on l'essaie quand le premier échoue (quota, panne...).
-const KEYS = { gemini: !!process.env.GEMINI_API_KEY, claude: !!process.env.ANTHROPIC_API_KEY };
-const OTHER = PROVIDER === "gemini" ? "claude" : "gemini";
-const ORDER = KEYS[OTHER] ? [PROVIDER, OTHER] : [PROVIDER];
+// Registre des fournisseurs IA, par ordre de préférence pour le secours.
+// kind "openai" = API compatible OpenAI (Groq, OpenRouter, OpenAI) : même client générique.
+// Seuls les fournisseurs dont la clé est présente dans l'environnement sont essayés.
+const PROVIDERS = [
+  { id: "gemini", kind: "gemini", keyEnv: "GEMINI_API_KEY" },
+  { id: "groq", kind: "openai", keyEnv: "GROQ_API_KEY", baseUrl: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b" },
+  { id: "openrouter", kind: "openai", keyEnv: "OPENROUTER_API_KEY", baseUrl: "https://openrouter.ai/api/v1", model: "google/gemma-4-31b-it:free" },
+  { id: "openai", kind: "openai", keyEnv: "OPENAI_API_KEY", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  { id: "claude", kind: "anthropic", keyEnv: "ANTHROPIC_API_KEY" },
+];
 const DEFAULT_MODEL = { gemini: "gemini-3.5-flash", claude: "claude-sonnet-5-5" };
-// MODEL = modèle du fournisseur principal ; FALLBACK_MODEL = modèle du secours
-const modelFor = (p) => (p === PROVIDER ? process.env.MODEL : process.env.FALLBACK_MODEL) || DEFAULT_MODEL[p];
+const rawProvider = process.env.LLM_PROVIDER || (process.env.GEMINI_API_KEY ? "gemini" : "claude");
+const PROVIDER = PROVIDERS.some((p) => p.id === rawProvider) ? rawProvider : (process.env.GEMINI_API_KEY ? "gemini" : "claude");
+const hasKey = (id) => !!process.env[PROVIDERS.find((p) => p.id === id).keyEnv];
+// <ID>_MODEL = modèle spécifique ; MODEL = fournisseur principal ; FALLBACK_MODEL = secours gemini/claude (compat).
+const LEGACY_FALLBACK = new Set(["gemini", "claude"]);
+const modelFor = (id) =>
+  process.env[`${id.toUpperCase()}_MODEL`]
+  || (id === PROVIDER ? process.env.MODEL : LEGACY_FALLBACK.has(id) ? process.env.FALLBACK_MODEL : null)
+  || DEFAULT_MODEL[id]
+  || PROVIDERS.find((p) => p.id === id).model;
+const providerCfg = (id) => {
+  const def = PROVIDERS.find((p) => p.id === id);
+  return { ...def, apiKey: process.env[def.keyEnv], model: modelFor(id) };
+};
+
+let orderIds;
+if (process.env.LLM_ORDER) {
+  // Ordre explicite : seuls les fournisseurs connus et configurés (ou principal) sont conservés.
+  orderIds = [...new Set(process.env.LLM_ORDER.split(",").map((s) => s.trim()))]
+    .filter((id) => PROVIDERS.some((p) => p.id === id) && (hasKey(id) || id === PROVIDER));
+} else {
+  // Principal d'abord (toujours tenté, clé ou non — comportement historique), puis les secours configurés.
+  orderIds = [PROVIDER, ...PROVIDERS.filter((p) => p.id !== PROVIDER && hasKey(p.id)).map((p) => p.id)];
+}
+if (!orderIds.length) {
+  // LLM_ORDER vide ou entièrement invalide : on dégrade vers le fournisseur principal.
+  console.warn(`LLM_ORDER ne correspond à aucun fournisseur configuré : retour à ${PROVIDER}.`);
+  orderIds = [PROVIDER];
+}
+const ORDER = orderIds.map(providerCfg);
 
 // Timeout des appels IA : une API muette ne doit pas immobiliser la file du client.
 const ANTHROPIC_OPTIONS = { timeout: 15_000, maxRetries: 1 };
@@ -223,6 +255,85 @@ async function turnGemini(ctx, history, text, model) {
   return "";
 }
 
+// ---------- API compatibles OpenAI (Groq, OpenRouter, OpenAI) ----------
+// input_schema est déjà du JSON Schema : réutilisé tel quel dans parameters.
+const openaiTools = tools.map((t) => ({
+  type: "function",
+  function: { name: t.name, description: t.description, parameters: t.input_schema },
+}));
+
+const CHAT_TIMEOUT_MS = 15_000;
+let chatFetch = fetch;
+export const _setChatFetch = (f) => (chatFetch = f); // pour les tests
+
+async function chatHttp(body, cfg, timeoutMs = CHAT_TIMEOUT_MS) {
+  const url = `${cfg.baseUrl}/chat/completions`;
+  for (let attempt = 0; ; attempt++) {
+    const r = await chatFetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (r.ok) return r.json();
+    // 429 (quota) ou 5xx passagers -> on réessaie 2 fois ; 400/401/403 échouent immédiatement
+    if ((r.status === 429 || r.status >= 500) && attempt < 2) {
+      await new Promise((ok) => setTimeout(ok, 2000 * (attempt + 1)));
+      continue;
+    }
+    const err = new Error(`${cfg.id} ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    err.status = r.status;
+    throw err;
+  }
+}
+
+const parseArgs = (raw, id) => {
+  try {
+    const args = JSON.parse(raw || "{}");
+    // Un outil métier ne doit jamais recevoir autre chose qu'un objet d'arguments.
+    return args && typeof args === "object" && !Array.isArray(args) ? args : null;
+  } catch {
+    console.warn(`${id} : arguments d'outil illisibles`);
+    return null;
+  }
+};
+
+async function turnOpenAI(ctx, history, text, cfg) {
+  const messages = [
+    { role: "system", content: systemPrompt() },
+    ...history.map((m) => ({ role: m.role, content: m.content })),
+    { role: "user", content: text },
+  ];
+  for (let i = 0; i < 6; i++) {
+    const res = await chatHttp({
+      model: cfg.model,
+      messages,
+      tools: openaiTools,
+      tool_choice: "auto",
+      temperature: 0.3,
+    }, cfg);
+    const msg = res.choices?.[0]?.message;
+    const calls = msg?.tool_calls ?? [];
+    const content = typeof msg?.content === "string" ? msg.content : "";
+    if (!calls.length) return content.trim();
+    // Le message assistant est renvoyé tel quel (tool_calls exigé par l'API), puis tous les résultats.
+    messages.push({ role: "assistant", content: msg.content ?? "", tool_calls: calls });
+    messages.push(...calls.map((c, j) => {
+      const args = parseArgs(c.function?.arguments, cfg.id);
+      // Arguments malformés : on ne touche à aucun outil métier, le modèle reçoit une erreur explicite.
+      const result = args === null
+        ? { error: "Arguments d'outil malformés." }
+        : runTool(c.function?.name ?? "", args, ctx);
+      return {
+        role: "tool",
+        tool_call_id: c.id ?? `${i}-${j}`,
+        content: JSON.stringify(result),
+      };
+    }));
+  }
+  return "";
+}
+
 /** Traite un message client. Retourne { reply, events }. */
 export async function handleMessage({ phone, text }) {
   text = String(text).slice(0, 1000);
@@ -235,19 +346,20 @@ export async function handleMessage({ phone, text }) {
     // pas avec l'autre fournisseur (risque de double réservation) et on garde ses événements.
     const ctx = { phone, events: [], mutated: false };
     try {
-      reply = await (p === "gemini" ? turnGemini : turnClaude)(ctx, history, text, modelFor(p));
+      const run = p.kind === "openai" ? turnOpenAI : p.kind === "gemini" ? turnGemini : turnClaude;
+      reply = await run(ctx, history, text, p.kind === "openai" ? p : p.model);
       if (reply) {
         events = ctx.events;
         break;
       }
-      console.warn(`${p} : réponse vide`);
+      console.warn(`${p.id} : réponse vide`);
       if (ctx.mutated) {
         events = ctx.events;
         break;
       }
     } catch (e) {
       lastErr = e;
-      console.error(`${p} a échoué (${e.status ?? ""} ${e.message})${p !== ORDER.at(-1) ? " -> secours" : ""}`);
+      console.error(`${p.id} a échoué (${e.status ?? ""} ${e.message})${p !== ORDER.at(-1) ? " -> secours" : ""}`);
       if (ctx.mutated) {
         events = ctx.events;
         break;

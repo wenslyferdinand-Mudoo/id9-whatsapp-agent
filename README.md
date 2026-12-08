@@ -36,10 +36,16 @@ Crée un template WhatsApp (catégorie *Utility*, langue fr) nommé par ex. `rap
 `Bonjour {{1}}, rappel de votre rendez-vous avec ID9 Agency : {{2}} à {{3}}. Répondez à ce message pour le modifier ou l'annuler.`
 Une fois approuvé, mets `REMINDER_TEMPLATE=rappel_rdv` dans `.env`. Les RDV pris moins de 24 h à l'avance n'ont pas de rappel.
 
-## Utiliser Gemini ET Claude
-Remplis les deux clés : Gemini (gratuit) répond en premier ; s'il échoue (quota dépassé, panne), Claude prend le relais
-automatiquement pour ce message (et inversement avec `LLM_PROVIDER=claude`). Si Claude n'a pas de crédit, le secours échoue
-simplement et le client reçoit un message d'excuse. Conseil : `FALLBACK_MODEL=claude-haiku-5-5` pour limiter le coût du secours.
+## Fournisseurs IA et secours automatique
+Le moteur essaie les fournisseurs **dans l'ordre du registre** et passe au suivant en cas d'erreur récupérable
+(quota, 5xx, timeout) — jamais après une mutation métier (réservation, annulation, passage de relais).
+Ordre par défaut : `gemini` → `groq` → `openrouter` → `openai` → `claude` ; seuls ceux dont la clé est présente sont essayés.
+- Gemini (`GEMINI_API_KEY`, gratuit) est le principal par défaut ; `LLM_PROVIDER=claude` inverse.
+- Groq (`GROQ_API_KEY`), OpenRouter (`OPENROUTER_API_KEY`), OpenAI (`OPENAI_API_KEY`) utilisent la même API compatible OpenAI.
+- Claude (`ANTHROPIC_API_KEY`) reste disponible en dernier recours.
+- Modèles : `MODEL` (principal), `FALLBACK_MODEL` (secours gemini/claude), ou `<ID>_MODEL` par fournisseur
+  (ex. `GROQ_MODEL`, `OPENROUTER_MODEL`, `OPENAI_MODEL`). Ordre explicite possible via `LLM_ORDER=gemini,groq,openrouter`.
+- Erreurs 400/401/403 : le fournisseur est sauté sans retry ; 429/5xx : 2 tentatives puis fournisseur suivant.
 
 ## IA gratuite : ce qu'il faut savoir
 - Sur le palier gratuit de Gemini, Google indique que les contenus peuvent servir à améliorer ses produits
