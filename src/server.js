@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { handleMessage } from "./agent.js";
-import { seen, isMuted, unmute, getSetting, setSetting } from "./db.js";
+import { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setContactStatus } from "./db.js";
+import { resolveConsent } from "./consent.js";
 import { startReminders } from "./reminders.js";
 import { config as C } from "./config.js";
 
@@ -101,33 +102,36 @@ const enqueue = (phone, job) => {
 async function process_(message) {
   const phone = message.from;
   if (message.type === "reaction") return;
+
+  // Consentement explicite obligatoire : aucun message personnel n'est transmis à l'IA.
+  const decision = resolveConsent({
+    status: getContactStatus(phone),
+    text: message.text?.body ?? "",
+  });
+  if (decision.statusChanged) setContactStatus(phone, decision.status);
+
+  if (decision.action === "ignore") return;
   await markRead(message.id);
 
-  if (isMuted(phone)) {
-    if (message.type === "text" && /^\s*(bot|rdv)\s*$/i.test(message.text.body)) {
-      unmute(phone);
-      return sendText(phone, "Je reprends la main 🙂 Que puis-je faire pour vous ?");
-    }
-    return;
+  if (decision.action === "prompt") {
+    // ID9 est l'unique commande qui permet de relancer le parcours de consentement.
+    unmute(phone);
+    return sendText(phone,
+      "Bonjour ! Vous souhaitez discuter avec l'assistant virtuel d'Impact Digital 9 pour découvrir nos services et obtenir de l'aide ? Répondez OUI pour continuer ou NON si vous préférez parler directement à Wensly.");
   }
+  if (decision.action === "declined") {
+    return sendText(phone,
+      "Compris. L'assistant automatique ne vous répondra plus. Vous pouvez continuer à communiquer directement avec Wensly. Pour réactiver l'assistant, envoyez ID9.");
+  }
+  if (decision.action === "activated") {
+    return sendText(phone,
+      "Parfait ! Vous êtes en contact avec l'assistant virtuel d'Impact Digital 9. Comment puis-je vous aider ?");
+  }
+
+  // Le relais humain reste prioritaire pendant sa période de silence.
+  if (isMuted(phone)) return;
 
   const limit = rate(phone);
-  if (limit === "drop") return;
-  if (limit === "warn")
-    return sendText(phone, "Vous m'écrivez très vite 🙂 Patientez quelques minutes ou l'équipe vous répondra.");
-  if (message.type !== "text")
-    return sendText(phone, "Merci de m'écrire votre demande en message texte 🙏");
-
-  try {
-    const { reply, events } = await handleMessage({ phone, text: message.text.body });
-    await sendText(phone, reply);
-    await notifyOwner(phone, events);
-  } catch (error) {
-    console.error("handleMessage :", error.status ?? "", error.message);
-    await sendText(phone, "Désolé, j'ai un souci technique. Un membre de l'équipe vous répondra bientôt 🙏");
-    await notifyOwner(phone, [{ type: "error", message: String(error.message).slice(0, 120) }]);
-  }
-}
 
 const defaultIdempotencyKeys = new Set();
 export function checkIdempotency(key, store = defaultIdempotencyKeys) {
