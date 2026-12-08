@@ -115,7 +115,7 @@ async function process_(message) {
 
   if (decision.action === "prompt") {
     // ID9 est l'unique commande qui permet de relancer le parcours de consentement.
-    unmute(phone);
+    // Le silence du relais humain est préservé : seul OUI (activated) y met fin.
     return sendText(phone,
       "Bonjour ! Vous souhaitez discuter avec l'assistant virtuel d'Impact Digital 9 pour découvrir nos services et obtenir de l'aide ? Répondez OUI pour continuer ou NON si vous préférez parler directement à Wensly.");
   }
@@ -124,6 +124,8 @@ async function process_(message) {
       "Compris. L'assistant automatique ne vous répondra plus. Vous pouvez continuer à communiquer directement avec Wensly. Pour réactiver l'assistant, envoyez ID9.");
   }
   if (decision.action === "activated") {
+    // Consentement explicite confirmé : on sort du silence du relais humain si nécessaire.
+    unmute(phone);
     return sendText(phone,
       "Parfait ! Vous êtes en contact avec l'assistant virtuel d'Impact Digital 9. Comment puis-je vous aider ?");
   }
