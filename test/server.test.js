@@ -102,6 +102,8 @@ async function testKapsoConversion() {
   assert.equal(extractPhone(formatted), "50931634848");
   assert.equal(kapsoToInternal(formatted).from, "50931634848");
   assert.equal(extractPhone({ conversation: {}, message: { from: "abc" } }), null, "sans chiffres -> ignoré");
+  assert.equal(extractPhone({ conversation: {}, message: { from: "abc123xyz" } }), null, "identifiant alphanumérique contenant des chiffres -> ignoré");
+  assert.equal(kapsoToInternal(makeMessage("bsuid", "Bonjour", { from: "abc123xyz" })), null, "un identifiant alphanumérique ne devient pas une identité téléphonique");
 
   console.log("OK : conversion Kapso → interne");
 }
