@@ -288,8 +288,13 @@ async function chatHttp(body, cfg, timeoutMs = CHAT_TIMEOUT_MS) {
 }
 
 const parseArgs = (raw, id) => {
+  // Arguments absents, vides ou blancs : jamais remplacés par {} ni exécutés.
+  if (typeof raw !== "string" || !raw.trim()) {
+    console.warn(`${id} : arguments d'outil absents`);
+    return null;
+  }
   try {
-    const args = JSON.parse(raw || "{}");
+    const args = JSON.parse(raw);
     // Un outil métier ne doit jamais recevoir autre chose qu'un objet d'arguments.
     return args && typeof args === "object" && !Array.isArray(args) ? args : null;
   } catch {

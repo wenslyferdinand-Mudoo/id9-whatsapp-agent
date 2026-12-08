@@ -182,4 +182,36 @@ for (const m of badFollowUp) {
   assert.match(m.content, /malformés/, "le modèle reçoit une erreur explicite");
 }
 
+// 11) Arguments absents, vides, blancs ou JSON non-objet : runTool jamais appelé,
+//     tool_result d'erreur explicite, aucun mute/mutation. Un appel valide dans le même
+//     lot continue de fonctionner.
+reset(geminiFail(429), {
+  groq: [
+    okToolCalls([
+      { id: "h-absent", type: "function", function: { name: "handoff_to_human" } },
+      { id: "h-vide", type: "function", function: { name: "handoff_to_human", arguments: "" } },
+      { id: "h-blanc", type: "function", function: { name: "handoff_to_human", arguments: "   " } },
+      { id: "b-absent", type: "function", function: { name: "book_appointment" } },
+      { id: "b-vide", type: "function", function: { name: "book_appointment", arguments: "" } },
+      { id: "b-nonobjet", type: "function", function: { name: "book_appointment", arguments: "[1,2]" } },
+      { id: "ok1", type: "function", function: { name: "list_my_appointments", arguments: "{}" } },
+    ]),
+    okText("Pouvez-vous préciser votre demande ?"),
+  ],
+});
+r = await say("p11");
+assert.equal(r.reply, "Pouvez-vous préciser votre demande ?");
+assert.ok(!isMuted("p11"), "arguments absents/vides : aucun mute posé");
+assert.ok(!r.events.some((e) => e.type === "handoff" || e.type === "booking"), "aucune mutation métier");
+const mixedFollowUp = callsTo("groq")[1].body.messages.filter((m) => m.role === "tool");
+assert.equal(mixedFollowUp.length, 7, "un tool_result par appel, y compris l'appel valide");
+for (const id of ["h-absent", "h-vide", "h-blanc", "b-absent", "b-vide", "b-nonobjet"]) {
+  const msg = mixedFollowUp.find((m) => m.tool_call_id === id);
+  assert.ok(msg, `tool_result présent pour ${id}`);
+  assert.match(msg.content, /malformés|absents/, `erreur explicite pour ${id}`);
+}
+const validResult = mixedFollowUp.find((m) => m.tool_call_id === "ok1");
+assert.ok(!/malformés|absents/.test(validResult.content), "l'appel valide reçoit un vrai résultat métier");
+assert.match(validResult.content, /rendez_vous/, "list_my_appointments exécuté normalement");
+
 console.log("OK : moteur multi-fournisseurs (ordre, erreurs, tool_calls, mutated)");
