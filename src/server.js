@@ -90,6 +90,7 @@ function rate(phone) {
   hits.set(phone, list);
   return list.length <= max ? "ok" : list.length === max + 1 ? "warn" : "drop";
 }
+
 const queues = new Map();
 const enqueue = (phone, job) => {
   const next = (queues.get(phone) ?? Promise.resolve()).then(job).catch((error) => console.error(error));
@@ -114,7 +115,6 @@ async function process_(message) {
   if (limit === "drop") return;
   if (limit === "warn")
     return sendText(phone, "Vous m'écrivez très vite 🙂 Patientez quelques minutes ou l'équipe vous répondra.");
-
   if (message.type !== "text")
     return sendText(phone, "Merci de m'écrire votre demande en message texte 🙏");
 
