@@ -63,7 +63,7 @@ Ordre par défaut : `gemini` → `groq` → `openrouter` → `openai` → `claud
 - Le statut (`inactive`, `awaiting_consent`, `active`, `declined`) est conservé dans SQLite, séparément pour chaque numéro.
 
 ## Comportements à connaître
-- Passage de relais : le bot se tait 12 h pour ce client (l'équipe répond depuis Kapso / l'app). Le client peut écrire « bot » ou « rdv » pour le réactiver.
+- Passage de relais : le bot se tait 12 h pour ce client (l'équipe répond depuis Kapso / l'app). Le client doit envoyer `ID9`, puis accepter avec `OUI`, pour relancer l'assistant.
 - Limite : 2 rendez-vous à venir par numéro ; 20 messages / 10 min par client.
 - Hors fenêtre de 24 h, WhatsApp n'autorise que les templates : l'alerte `OWNER_PHONE` n'arrive que si ton numéro a écrit au bot récemment.
 - Les messages sans numéro (identifiant BSUID) sont ignorés pour l'instant.
