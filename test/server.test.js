@@ -3,12 +3,15 @@ import crypto from "node:crypto";
 import http from "node:http";
 // Isoler SQLite dans une base mémoire avant tout import du serveur et de src/db.js.
 process.env.DB_PATH = ":memory:";
+process.env.PHONE_NUMBER_ID = "test-phone-number-id"; // sinon graph() renvoie false sans appeler fetch
 
 const {
   createApp,
   kapsoToInternal,
   extractPhone,
   checkIdempotency,
+  graph,
+  _setHttpFetch,
 } = await import("../src/server.js");
 
 const SECRET = "test-secret-12345678";
@@ -224,6 +227,26 @@ async function testWebhookHTTP() {
     await drainJobs();
     assert.deepEqual(learnedPhoneIds, ["test-phone-number-id"]);
 
+    // P3 : un payload invalide est rejeté SANS consommer sa clé d'idempotence
+    const badBatch = { batch: true, data: "pas-un-tableau" };
+    body = JSON.stringify(badBatch);
+    response = await postWebhook(server, badBatch, webhookHeaders(body, "cle-reprise"));
+    assert.equal(response.status, 400, "Batch mal formé rejeté");
+
+    const afterBad = makeMessage("apres-400", "Valide après rejet");
+    body = JSON.stringify(afterBad);
+    response = await postWebhook(server, afterBad, webhookHeaders(body, "cle-reprise"));
+    assert.equal(response.status, 200, "Même clé acceptée après un 400 : la clé n'a pas été consommée");
+    await drainJobs();
+    assert.equal(processed.length, 5, "Le message valide est bien traité");
+
+    const dupAfterBad = makeMessage("doublon-cle", "Doublon");
+    body = JSON.stringify(dupAfterBad);
+    response = await postWebhook(server, dupAfterBad, webhookHeaders(body, "cle-reprise"));
+    assert.equal(response.status, 200);
+    await drainJobs();
+    assert.equal(processed.length, 5, "La clé consommée par le message valide bloque le doublon");
+
     const isolatedApp = createApp({
       WEBHOOK_SECRET: SECRET,
       seen: () => false,
@@ -251,7 +274,36 @@ async function testWebhookHTTP() {
   }
 }
 
+async function testKapsoTimeout() {
+  // fetch qui ne répond jamais : le signal d'abandon doit faire échouer la requête
+  // (le setTimeout garde la boucle d'événements vivante le temps de l'abort)
+  let aborted = false;
+  _setHttpFetch((url, opts) => new Promise((_, reject) => {
+    const guard = setTimeout(() => reject(new Error("abort jamais reçu")), 1000);
+    opts.signal.addEventListener("abort", () => { aborted = true; clearTimeout(guard); reject(opts.signal.reason); });
+  }));
+  try {
+    const t0 = Date.now();
+    const res = await graph({ to: "50900000000", type: "text", text: { body: "test" } }, 50);
+    assert.equal(res, false, "graph() retourne false au lieu de rester bloqué");
+    assert.ok(aborted, "le signal de timeout a réellement avorté la requête");
+    assert.ok(Date.now() - t0 < 900, "l'échec arrive bien au bout du timeout, pas du garde-fou");
+  } finally {
+    _setHttpFetch(fetch);
+  }
+
+  // Comportement nominal préservé : réponse OK -> true
+  _setHttpFetch(async () => ({ ok: true, status: 200, text: async () => "{}" }));
+  try {
+    assert.equal(await graph({ to: "50900000000", type: "text", text: { body: "test" } }), true);
+  } finally {
+    _setHttpFetch(fetch);
+  }
+  console.log("OK : timeout des appels Kapso");
+}
+
 await testKapsoConversion();
 await testIdempotencyStore();
+await testKapsoTimeout();
 await testWebhookHTTP();
 console.log("OK : tous les tests server sont définis et exécutés par ce fichier.");

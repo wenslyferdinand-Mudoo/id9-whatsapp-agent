@@ -9,6 +9,13 @@ import { config as C } from "./config.js";
 
 const { KAPSO_API_KEY, PHONE_NUMBER_ID, WEBHOOK_SECRET, OWNER_PHONE, PORT = 3000 } = process.env;
 
+// Timeout des appels HTTP vers Kapso : sans lui, une API muette bloque la file du client.
+const KAPSO_TIMEOUT_MS = 15_000;
+let httpFetch = fetch;
+export const _setHttpFetch = (f) => (httpFetch = f); // pour les tests
+const fetchKapso = (url, options = {}, timeoutMs = KAPSO_TIMEOUT_MS) =>
+  httpFetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+
 let phoneId = PHONE_NUMBER_ID || getSetting("phone_number_id") || null;
 
 const learnPhoneId = (id) => {
@@ -22,7 +29,7 @@ const learnPhoneId = (id) => {
 async function detectPhoneId() {
   if (phoneId) return;
   try {
-    const response = await fetch("https://api.kapso.ai/platform/v1/whatsapp/phone_numbers", {
+    const response = await fetchKapso("https://api.kapso.ai/platform/v1/whatsapp/phone_numbers", {
       headers: { "X-API-Key": KAPSO_API_KEY },
     });
     if (!response.ok) return console.warn("Détection du phone_number_id impossible :", response.status);
@@ -40,17 +47,17 @@ async function detectPhoneId() {
   }
 }
 
-async function graph(body) {
+export async function graph(body, timeoutMs = KAPSO_TIMEOUT_MS) {
   if (!phoneId) {
     console.error("phone_number_id encore inconnu : envoi impossible");
     return false;
   }
   try {
-    const response = await fetch(`https://api.kapso.ai/meta/whatsapp/v24.0/${phoneId}/messages`, {
+    const response = await fetchKapso(`https://api.kapso.ai/meta/whatsapp/v24.0/${phoneId}/messages`, {
       method: "POST",
       headers: { "X-API-Key": KAPSO_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", ...body }),
-    });
+    }, timeoutMs);
     if (!response.ok) console.error("Kapso API", response.status, (await response.text()).slice(0, 300));
     return response.ok;
   } catch (error) {
@@ -191,10 +198,6 @@ export function createApp(deps = {}) {
     if (req.get("X-Webhook-Event") !== "whatsapp.message.received")
       return res.sendStatus(200);
 
-    const idempotencyKey = req.get("X-Idempotency-Key");
-    if (checkIdempotency(idempotencyKey, idempotencyKeys))
-      return res.sendStatus(200);
-
     const isBatch = req.body?.batch === true;
     if (isBatch && !Array.isArray(req.body.data))
       return res.status(400).send("Invalid batch payload");
@@ -202,6 +205,11 @@ export function createApp(deps = {}) {
     const payloads = isBatch ? req.body.data : [req.body];
     if (!payloads.every((payload) => payload && typeof payload === "object" && !Array.isArray(payload)))
       return res.status(400).send("Invalid webhook payload");
+
+    // La clé n'est consommée qu'après validation : un payload refusé pourra être renvoyé avec la même clé.
+    const idempotencyKey = req.get("X-Idempotency-Key");
+    if (checkIdempotency(idempotencyKey, idempotencyKeys))
+      return res.sendStatus(200);
 
     res.sendStatus(200);
 

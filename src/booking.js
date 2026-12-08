@@ -82,13 +82,24 @@ export function cancel({ phone, id }) {
   return r.changes ? { ok: true } : { error: "Rendez-vous introuvable pour ce numéro." };
 }
 
-/** Rendez-vous à rappeler : dans les prochaines `hoursBefore` h, pas trop proches, pris longtemps à l'avance. */
+export const MAX_REMINDER_ATTEMPTS = 3;
+
+/** Rendez-vous à rappeler : dans les prochaines `hoursBefore` h, pas trop proches, pris longtemps à l'avance,
+ *  et dont les envois n'ont pas encore épuisé les tentatives. */
 export function dueReminders(at_ = DateTime.utc()) {
   const { hoursBefore, minLeadHours } = C.reminder;
   return db
-    .prepare("select * from appointments where status='confirmed' and reminder_sent=0 and start_utc>? and start_utc<=?")
-    .all(at_.plus({ hours: minLeadHours }).toISO(), at_.plus({ hours: hoursBefore }).toISO())
+    .prepare("select * from appointments where status='confirmed' and reminder_sent=0 and reminder_attempts<? and start_utc>? and start_utc<=?")
+    .all(MAX_REMINDER_ATTEMPTS, at_.plus({ hours: minLeadHours }).toISO(), at_.plus({ hours: hoursBefore }).toISO())
     .filter((r) => DateTime.fromSQL(r.created_at, { zone: "utc" }) <= DateTime.fromISO(r.start_utc).minus({ hours: hoursBefore }))
     .map((r) => ({ ...fmt(r), phone: r.phone, name: r.name }));
 }
 export const markReminded = (id) => db.prepare("update appointments set reminder_sent=1 where id=?").run(id);
+/** Compte un échec d'envoi. Renvoie le nombre de tentatives. Sans effet si déjà envoyé. */
+export function markReminderFailed(id, error) {
+  return (
+    db
+      .prepare("update appointments set reminder_attempts=reminder_attempts+1, reminder_last_error=? where id=? and reminder_sent=0 returning reminder_attempts")
+      .get(error ?? null, id)?.reminder_attempts ?? 0
+  );
+}

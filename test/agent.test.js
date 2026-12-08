@@ -3,7 +3,7 @@ process.env.ANTHROPIC_API_KEY = "test";
 const assert = (await import("node:assert/strict")).default;
 const { DateTime } = await import("luxon");
 const { config: C } = await import("../src/config.js");
-const { handleMessage, _setClient } = await import("../src/agent.js");
+const { handleMessage, _setClient, getClient } = await import("../src/agent.js");
 const { listUpcoming, dueReminders } = await import("../src/booking.js");
 const db = (await import("../src/db.js")).default;
 const { isMuted } = await import("../src/db.js");
@@ -18,6 +18,9 @@ const fake = (script) => {
   const calls = [];
   return { calls, messages: { create: async (req) => (calls.push(JSON.parse(JSON.stringify(req))), script.shift()) } };
 };
+
+// 0) le client Anthropic est configuré avec un timeout borné (avant tout _setClient)
+assert.equal(getClient().timeout, 15_000, "timeout SDK Anthropic = 15 s");
 
 // 1) rÃ©servation complÃ¨te : crÃ©neaux -> rÃ©servation -> rÃ©ponse
 let f = fake([
