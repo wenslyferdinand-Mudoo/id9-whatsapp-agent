@@ -19,7 +19,8 @@ const INTENT_TERMS = {
 };
 
 const normalize = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const words = (value) => normalize(value).match(/[a-z0-9]+/g) ?? [];
+const STOP_WORDS = new Set(["a", "au", "aux", "avec", "ce", "ces", "dans", "de", "des", "du", "elle", "en", "et", "eux", "il", "je", "la", "le", "les", "leur", "lui", "ma", "mais", "me", "mes", "mon", "ne", "nos", "notre", "on", "ou", "par", "pas", "pour", "qu", "que", "qui", "sa", "se", "ses", "son", "sur", "ta", "te", "tes", "toi", "ton", "tu", "un", "une", "vos", "votre", "vous", "y"]);
+const words = (value) => (normalize(value).match(/[a-z0-9]+/g) ?? []).filter((word) => !STOP_WORDS.has(word));
 const containsPhrase = (text, phrases) => phrases.some((phrase) => normalize(text).includes(normalize(phrase)));
 const containsPaymentIntent = (text) => PAYMENT_TERMS.some((term) => term.includes(" ") ? normalize(text).includes(normalize(term)) : words(text).includes(normalize(term)));
 
