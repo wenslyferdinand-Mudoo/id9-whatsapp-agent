@@ -24,6 +24,37 @@ create table if not exists contact_consent(
 );
 create table if not exists seen_messages(wa_id text primary key, created_at text default current_timestamp);
 create table if not exists history(phone text primary key, json text not null, updated_at text default current_timestamp);
+create table if not exists quote_requests(
+  id integer primary key autoincrement,
+  phone text not null,
+  service text not null,
+  status text not null default 'collecting',
+  fields json not null default '{}',
+  email text,
+  fields_version integer not null default 0,
+  confirmed_version integer,
+  confirmed_at text,
+  created_at text default current_timestamp,
+  updated_at text default current_timestamp,
+  submitted_at text
+);
+-- une seule demande active (collecting ou completed) par client
+create unique index if not exists uniq_active_quote on quote_requests(phone) where status in ('collecting','completed');
+create table if not exists notify_log(
+  id integer primary key autoincrement,
+  phone text not null,
+  kind text not null,
+  signature text not null,
+  body text not null,
+  status text not null default 'pending',
+  attempts integer not null default 0,
+  last_error text,
+  created_at text default current_timestamp,
+  sent_at text
+);
+-- une notification quote_submitted par demande (signature = 'quote:'+id)
+create unique index if not exists uniq_quote_notif on notify_log(kind, signature) where kind='quote_submitted';
+create index if not exists idx_notify_pending on notify_log(status, created_at);
 `);
 
 // migrations douces pour une base créée avant les rappels (colonnes ajoutées sans perte)

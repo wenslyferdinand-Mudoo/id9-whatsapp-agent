@@ -51,3 +51,16 @@ Aucune coordonnée bancaire, portefeuille mobile ou adresse PayPal n'est stocké
 ## Limites
 
 La recherche est déterministe et locale ; elle ne consulte pas WhatsApp Business ni ne synchronise automatiquement ses réponses rapides. Les contenus doivent être mis à jour dans le dépôt par une modification contrôlée.
+
+## Issues de recherche et routage
+
+`search_knowledge` distingue quatre issues :
+
+- `matches` : informations validées, citables telles quelles.
+- `clarify` : demande incomplète (activité, variante de package) — l'agent pose la question de précision, sans transfert ni silence.
+- `unclear` : demande incompréhensible ou sans correspondance — l'agent reformule ; après deux tentatives consécutives il propose un humain (jamais de transfert sans accord).
+- `requires_human` avec `severity` :
+  - `hard` (paiement, acompte, proforma, négociation, offre ambiguë validée par l'équipe) → `handoff_to_human` + silence 12 h, inchangé.
+  - `soft` (tarif absent, information non critique) → notification dédupliquée à l'équipe **sans mute**, et proposition de demande de devis (`start_quote_request`).
+
+Les demandes de devis suivent le cycle documenté dans `docs/quotes.md`.

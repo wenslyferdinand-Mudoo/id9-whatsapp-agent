@@ -5,10 +5,11 @@ Un client écrit sur WhatsApp après avoir activé volontairement l'assistant. L
 ## Fonctionnement
 - `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur)
 - `src/consent.js` : activation volontaire avec `ID9`, acceptation `OUI`, refus/arrêt `NON` ou `STOP` ; les contacts inactifs ne reçoivent aucune réponse automatique
-- `src/agent.js` : Gemini (palier gratuit) ou Claude + 6 outils (créneaux, réserver, lister, annuler, recherche commerciale, passer la main). Le numéro du client vient du serveur, jamais du modèle.
+- `src/agent.js` : Gemini (palier gratuit) ou Claude + 12 outils (créneaux, réserver, lister, annuler, recherche commerciale, 6 outils de devis, passer la main). Le numéro du client vient du serveur, jamais du modèle.
 - `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)
 - `src/reminders.js` : rappels J-1 par template (optionnel)
 - `src/knowledge/` : catalogue commercial en lecture seule, recherche déterministe et trois domaines indépendants ; seules les entrées validées sont exposées.
+- `src/quotes/` + `src/notify.js` : demandes de devis par service (formulaires progressifs, confirmation versionnée, file de notifications avec retry). Voir `docs/quotes.md` et `scripts/quotes.js`.
 - `docs/knowledge-base.md` : guide de mise à jour, sécurité des paiements et points à confirmer.
 - `src/config.js` : **à adapter** — horaires, services, durée, fuseau (par défaut Port-au-Prince). Le bloc `about` (fondateur, année, devise, activité) alimente le prompt : l'agent répond directement aux questions institutionnelles sans transfert.
 - `test/` : `npm test` (créneaux, boucle de l'agent avec faux Claude, relais, rappels)

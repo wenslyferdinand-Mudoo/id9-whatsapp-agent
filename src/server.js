@@ -6,6 +6,7 @@ import { handleMessage } from "./agent.js";
 import { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setContactStatus } from "./db.js";
 import { resolveConsent } from "./consent.js";
 import { startReminders } from "./reminders.js";
+import { notify, retryPendingNotifications, recoverStaleSending } from "./notify.js";
 import { config as C } from "./config.js";
 
 const { KAPSO_API_KEY, PHONE_NUMBER_ID, WEBHOOK_SECRET, OWNER_PHONE, PORT = 3000 } = process.env;
@@ -72,7 +73,26 @@ const markRead = (id) => graph({ status: "read", message_id: id });
 
 async function notifyOwner(phone, events) {
   if (!OWNER_PHONE) return;
+  const send = (body) => sendText(OWNER_PHONE, body);
   for (const event of events ?? []) {
+    // Notifications commerciales et demandes de devis : file persistante avec retry,
+    // déduplication et états pending/sending/sent/failed.
+    if (event.type === "notify") {
+      await notify(phone, {
+        kind: "commercial_notify",
+        signature: event.signature,
+        body: `À vérifier (sans transfert) : +${phone} — ${event.reason}`,
+      }, send);
+      continue;
+    }
+    if (event.type === "quote_submitted") {
+      await notify(phone, {
+        kind: "quote_submitted",
+        signature: event.signature,
+        body: `${event.summary}\n\nClient joignable : +${phone} — répondre par e-mail pour le devis.`,
+      }, send);
+      continue;
+    }
     const line =
       event.type === "booking" ? `Nouveau RDV #${event.id} : ${event.name} (+${phone}) — ${event.service}, ${event.jour} à ${event.heure}`
       : event.type === "cancel" ? `RDV #${event.id} annulé par +${phone}`
@@ -271,6 +291,13 @@ export function startServer() {
     console.log(`Agent ID9 sur le port ${PORT}`);
     detectPhoneId();
     startReminders(graph);
+    // File de notifications : récupération des envois interrompus + retry périodique.
+    recoverStaleSending();
+    const timer = setInterval(() => {
+      retryPendingNotifications((body) => sendText(OWNER_PHONE, body))
+        .catch((e) => console.error("retry notifications :", e.message));
+    }, 5 * 60e3);
+    timer.unref?.();
   });
   return server;
 }

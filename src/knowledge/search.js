@@ -5,7 +5,7 @@ const DOMAIN_TERMS = {
   "focus-photographie": ["focus photographie", "photographie", "photo", "photoshoot", "shooting", "graduation", "gradué", "mariage", "mariage civil", "tan"],
   "focus-topup": ["focus topup", "topup", "streaming", "crunchyroll", "netflix", "disney", "prime video", "abonnement"],
 };
-const PAYMENT_TERMS = ["paiement", "payer", "payé", "paie", "pay", "paypal", "moncash", "natcash", "western union", "capital bank", "compte bancaire", "rib", "preuve de paiement", "coordonnées bancaires", "transaction", "peye", "peman", "prèv peman", "kont labank", "kont bank", "acompte", "acompte", "depot", "depo", "proforma", "devis", "deposit"];
+const PAYMENT_TERMS = ["paiement", "payer", "payé", "paie", "pay", "paypal", "moncash", "natcash", "western union", "capital bank", "compte bancaire", "rib", "preuve de paiement", "coordonnées bancaires", "transaction", "peye", "peman", "prèv peman", "kont labank", "kont bank", "acompte", "depot", "depo", "proforma", "devis", "deposit"];
 const INTENT_TERMS = {
   tarif: ["prix", "tarif", "combien", "coût", "cout", "usd", "gds", "htg"],
   package: ["package", "pack", "forfait", "offre"],
@@ -35,16 +35,21 @@ export function detectKnowledgeDomain(query) {
   return scores[0].domain;
 }
 
-export function searchKnowledge(query, { domain = null, limit = 5 } = {}) {
+export function searchKnowledge(query, { domain = null, limit = 5, unclearCount = 0 } = {}) {
   const raw = String(query ?? "").trim();
-  if (!raw) return { matches: [], domain: domain ?? null, requires_human: true, reason: "La demande doit être précisée." };
+  const unclear = (reason) => ({
+    matches: [], domain: domain ?? null, unclear: true,
+    unclearCount: unclearCount + 1, propose_human: unclearCount + 1 >= 2,
+    requires_human: false, reason,
+  });
+  if (!raw) return unclear("La demande doit être précisée : demander au client de reformuler.");
 
   // Les données de paiement ne sont jamais exposées par le catalogue, même si le modèle les réclame.
   if (containsPhrase(raw, ["mariage civil"])) {
-    return { matches: [], domain: "focus-photographie", requires_human: true, reason: "Le package Mariage civil contient une formulation de livraison à clarifier par l'équipe." };
+    return { matches: [], domain: "focus-photographie", requires_human: true, severity: "hard", reason: "Le package Mariage civil contient une formulation de livraison à clarifier par l'équipe." };
   }
   if (containsPaymentIntent(raw)) {
-    return { matches: [], domain: domain ?? detectKnowledgeDomain(raw), requires_human: true, reason: "Demande de paiement : un membre de l'équipe doit communiquer les instructions et vérifier la transaction." };
+    return { matches: [], domain: domain ?? detectKnowledgeDomain(raw), requires_human: true, severity: "hard", reason: "Demande de paiement : un membre de l'équipe doit communiquer les instructions et vérifier la transaction." };
   }
 
   const detectedDomain = domain ?? detectKnowledgeDomain(raw);
@@ -89,13 +94,14 @@ export function searchKnowledge(query, { domain = null, limit = 5 } = {}) {
   }));
 
   if (inferredIntents.includes("tarif") && matches.length && !matches.some((match) => (match.price && match.price.amount != null) || /[0-9][0-9 .]*\s*(?:USD|GDS|HTG|\$)/i.test(match.content))) {
-    return { matches: [], domain: detectedDomain, requires_human: true, reason: "Aucun tarif validé n'est enregistré pour cette prestation. Transférer à l'équipe pour une proforma ou un devis." };
+    // Tarif absent : information non critique -> notification douce, JAMAIS de mute.
+    return { matches: [], domain: detectedDomain, requires_human: true, severity: "soft", reason: "Aucun tarif validé n'est enregistré pour cette prestation : le tarif doit être confirmé par l'équipe. Proposer une demande de devis personnalisé, sans promettre de délai de réponse." };
   }
   if (matches.some((match) => match.requires_human)) {
-    return { matches: [], domain: detectedDomain, requires_human: true, reason: "Cette demande nécessite une validation de l'équipe." };
+    return { matches: [], domain: detectedDomain, requires_human: true, severity: "hard", reason: "Cette demande nécessite une validation de l'équipe." };
   }
   if (!matches.length) {
-    return { matches: [], domain: detectedDomain, requires_human: true, reason: "Aucune information commerciale validée ne correspond précisément à la demande. Transférer à l'équipe." };
+    return unclear("Aucune information commerciale validée ne correspond à la demande : demander au client de préciser ou de reformuler.");
   }
   return { matches, domain: detectedDomain, requires_human: false, reason: null };
 }
