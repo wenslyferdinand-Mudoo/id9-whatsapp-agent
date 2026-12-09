@@ -164,3 +164,70 @@ Commencer par l'issue P0-01. Ne pas commencer par refactoriser ou ajouter des fo
 
 ---
 **Règle finale :** aucune mise en production n'est considérée comme autorisée par l'existence de cette feuille de route. L'autorisation de lancement reste une décision explicite de Wensly.
+
+
+## 8. Complément obligatoire — audit statique du code source (9 décembre 2026)
+
+> Cette section complète la feuille de route après revue statique des modules de `master` et de la branche de la PR #10. Les constats décrivent le code observé ; ils ne remplacent pas une reproduction locale ou un test WhatsApp réel. Avant toute correction, l'agent d'implémentation doit confirmer le comportement sur le HEAD exact et fournir les lignes concernées.
+
+### 8.1 Constats techniques à convertir en tâches
+
+| ID | Priorité | Fichier(s) à examiner | Constat de l'audit | Critère de correction |
+|---|---|---|---|---|
+| AUD-01 | P0 | `src/agent.js`, `src/server.js`, configuration Kapso | Le handoff peut mettre le bot en silence alors que l'alerte propriétaire peut être absente ou échouer sans garantie de reprise. | Un transfert n'est considéré réussi que si la demande est durablement enregistrée et si l'équipe est notifiée ou si un état d'échec visible/rejouable est créé. |
+| AUD-02 | P0 | `src/consent.js`, `src/db.js`, `src/server.js` | STOP/NON désactive l'agent, mais l'historique conservé et sa réutilisation après réactivation nécessitent une politique explicite. | Définir rétention, effacement/anonymisation et séparation de contexte ; prouver qu'un historique interdit/expiré n'est pas renvoyé au modèle. |
+| AUD-03 | P1 | `src/server.js`, `src/agent.js` | La conversion entrante semble rejeter les types non textuels avant qu'un traitement alternatif puisse les prendre en charge. | Texte, image, audio, document et type inconnu reçoivent chacun un traitement documenté : prise en charge réelle ou réponse explicative sans perte silencieuse. |
+| AUD-04 | P1 | `src/agent.js` et schémas des outils | La validation des arguments d'outils doit être renforcée au-delà de la simple présence des champs requis. | Schémas stricts, bornes, formats, valeurs autorisées et erreurs contrôlées ; tests d'arguments malformés et de refus sûrs. |
+| AUD-05 | P1 | `src/server.js`, `src/config.js` | La sélection de l'identifiant de numéro Kapso doit être liée sans ambiguïté au numéro configuré attendu. | Refuser le démarrage ou l'envoi si la correspondance attendue n'est pas établie ; aucun choix implicite d'un numéro unique non vérifié. |
+| AUD-06 | P1 | `src/server.js` | Limiteurs et déduplication en mémoire impliquent des limites au redémarrage et en multi-instance. | Documenter le mode mono-instance ; tests redémarrage/doublons ; persistance partagée requise avant multi-instance. |
+| AUD-07 | P1 | `src/knowledge/search.js`, catalogues de la PR #10, `src/agent.js` | La recherche déterministe doit être éprouvée sur ambiguïtés, langues et intentions paiement ; le prompt doit être cohérent avec le catalogue. | Matrice FR/HT/EN, non-régression, tarifs uniquement validés, clarification ou handoff pour inconnus ; pas de réponse inventée. |
+
+### 8.2 Nouvelles issues de correction
+
+- **#20 — P0 : fiabiliser le handoff humain.** Aucun prospect ne doit être mis en attente sans demande conservée et sans notification fiable ou mécanisme de reprise.
+- **#21 — P0 : politique STOP, rétention et effacement de l'historique.** STOP doit empêcher tout traitement futur ; définir ce qui est conservé, supprimé ou anonymisé et empêcher la réinjection d'un contexte non autorisé.
+- **#22 — P1 : robustesse des entrées WhatsApp, outils IA et sélection du numéro.** Traiter explicitement les types de messages, valider strictement les arguments et refuser toute sélection de numéro ambiguë.
+- Les limites mémoire/mono-instance (AUD-06) sont ajoutées à P5 et doivent être résolues avant d'autoriser plusieurs instances.
+
+### 8.3 Séquence révisée
+
+1. **P0-A — Baseline (#12)** : confirmer HEAD, CI, scripts et limites réelles ; aucune case cochée sur la seule base de cet audit distant.
+2. **P0-B — Handoff humain (#20)** : corriger et tester la conservation de la demande, notification, échec, reprise et silence du bot.
+3. **P0-C — STOP et données (#21)** : définir et tester la rétention, l'effacement/anonymisation et l'isolation du contexte.
+4. **P1 — Base commerciale (#13)** : revue complète de la PR #10, cohérence du prompt, validation propriétaire et tests WhatsApp.
+5. **P1 — Robustesse d'entrée et outils (#22)** : types de messages, schémas stricts et mapping du numéro Kapso.
+6. **P2 — Sécurité WhatsApp (#14)** : rejouer les scénarios HMAC, consentement, idempotence et redémarrage après les corrections P0.
+7. **P3 — IA et observabilité (#15)** : ajouter les preuves de fournisseur/fallback et tests de panne.
+8. **P4 — Parcours commerciaux (#16)** : recette de bout en bout, rendez-vous et relais humain.
+9. **P5 — Hébergement (#17)** : stockage durable, sauvegarde/restauration, supervision et contraintes mono-instance.
+10. **P6 — Préproduction (#18)** : validation complète et GO explicite avant lancement.
+
+### 8.4 Tests d'acceptation ajoutés
+
+**Handoff humain**
+- [ ] Transfert déclenché : demande persistée avant silence du bot.
+- [ ] Notification propriétaire reçue sur le canal configuré.
+- [ ] Notification en échec : état visible, retry borné ou procédure de reprise documentée.
+- [ ] Aucun prospect laissé sans accusé de réception clair.
+- [ ] Reprise du bot uniquement selon une règle explicite et testée.
+
+**STOP et données**
+- [ ] STOP/NON désactive immédiatement toute réponse automatique, y compris rappels.
+- [ ] Politique de conservation et délai de suppression documentés et approuvés.
+- [ ] Les données supprimées/anonymisées ne réapparaissent pas dans le contexte IA.
+- [ ] Réactivation explicite : nouveau contexte selon politique validée, sans réinjecter automatiquement l'ancien historique.
+- [ ] Tests couvrant redémarrage et plusieurs conversations.
+
+**Entrées, outils et numéro**
+- [ ] Texte, image, audio, document, payload inconnu : comportement explicite, jamais de rejet silencieux.
+- [ ] Arguments outil invalides, types incorrects, champs inattendus et valeurs hors limites : refus sûr et test.
+- [ ] Numéro/phone ID absent, inconnu ou ambigu : aucun envoi.
+- [ ] Numéro attendu et phone ID correspondent explicitement avant émission.
+
+### 8.5 Règles de preuve
+
+- Un constat statique devient une tâche de correction, pas une affirmation de panne en production.
+- Avant de coder, confirmer le constat sur la branche et le commit exacts ; joindre les chemins et lignes actuels.
+- Toute correction doit inclure tests unitaires, tests d'intégration et test WhatsApp réel lorsqu'un comportement Kapso/WhatsApp est concerné.
+- Aucun agent ne doit cocher une tâche sans joindre commit/PR, résultat CI et rapport de test pertinent.
+- Les tests de paiement, les données client et les numéros officiels restent hors des tests automatisés ; utiliser des données synthétiques et un numéro de test autorisé.
