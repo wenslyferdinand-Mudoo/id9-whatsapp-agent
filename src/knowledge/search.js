@@ -2,7 +2,7 @@ import { listKnowledge } from "./index.js";
 
 const DOMAIN_TERMS = {
   "impact-digital-9": ["id9", "impact digital", "design", "logo", "flyer", "badge", "tableau", "tasse", "packaging", "web", "site internet", "impression", "commande"],
-  "focus-photographie": ["focus photographie", "photographie", "photo", "photoshoot", "shooting", "graduation", "gradué", "mariage", "mariage civil"],
+  "focus-photographie": ["focus photographie", "photographie", "photo", "photoshoot", "shooting", "graduation", "gradué", "mariage", "mariage civil", "tan"],
   "focus-topup": ["focus topup", "topup", "streaming", "crunchyroll", "netflix", "disney", "prime video", "abonnement"],
 };
 const PAYMENT_TERMS = ["paiement", "payer", "payé", "paie", "pay", "paypal", "moncash", "natcash", "western union", "capital bank", "compte bancaire", "rib", "preuve de paiement", "coordonnées bancaires", "transaction"];
@@ -63,6 +63,10 @@ export function searchKnowledge(query, { domain = null, limit = 4 } = {}) {
     return { entry, score };
   }).filter((item) => item.score >= 4).sort((a, b) => b.score - a.score);
 
+  if (!detectedDomain && new Set(scored.slice(0, 3).map(({ entry }) => entry.domain)).size > 1) {
+    return { matches: [], domain: null, clarify: true, domains: [...new Set(scored.slice(0, 3).map(({ entry }) => entry.domain))], requires_human: false, reason: "Plusieurs activités sont possibles. Demander au client s'il parle d'Impact Digital 9, de Focus Photographie ou de Focus Topup." };
+  }
+
   const matches = scored.slice(0, Math.max(1, Math.min(Number(limit) || 4, 5))).map(({ entry, score }) => ({
     id: entry.id,
     domain: entry.domain,
@@ -76,6 +80,9 @@ export function searchKnowledge(query, { domain = null, limit = 4 } = {}) {
     score,
   }));
 
+  if (inferredIntents.includes("tarif") && matches.length && !matches.some((match) => (match.price && match.price.amount != null) || /[0-9][0-9 .]*\s*(?:USD|GDS|HTG|\$)/i.test(match.content))) {
+    return { matches: [], domain: detectedDomain, requires_human: true, reason: "Aucun tarif validé n'est enregistré pour cette prestation. Transférer à l'équipe pour une proforma ou un devis." };
+  }
   if (matches.some((match) => match.requires_human)) {
     return { matches: [], domain: detectedDomain, requires_human: true, reason: "Cette demande nécessite une validation de l'équipe." };
   }
