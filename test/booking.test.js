@@ -65,7 +65,7 @@ const reminderCases = [
 const reminderIds = [];
 for (const [phone, status] of reminderCases) {
   setContactStatus(phone, status);
-  const start = DateTime.utc().plus({ hours: 12 });
+  const start = DateTime.utc().plus({ hours: 12 + reminderIds.length });
   const row = insR.run(phone, "Test consentement", "consultation", start.toISO(), start.plus({ minutes: 30 }).toISO(), created);
   reminderIds.push({ phone, id: Number(row.lastInsertRowid), status });
 }
