@@ -186,19 +186,23 @@ Mèsi pou bon konprann ou.`,
     title: "Informations à recueillir pour une commande de badges",
     keywords: ["badge", "badges", "quantité", "dimension", "rond", "carré", "oval", "texte", "délai"],
     intents: ["commande", "badge", "devis"],
-    content: `Enfòmasyon n ap gen bezwen pou prepare yon proforma pou badge :
+    content: `📄 Enfòmasyon n ap gen bezwen
 
-1. Kantite badge yo — konbyen badge w ap bezwen an total ?
-2. Gwosè badge yo — egzanp 5,8 cm, 7,5 cm, elatriye.
-3. Fòma badge yo — won, kare, oval, elatriye.
-4. Design — èske w gen yon modèl deja oswa se nou k ap kreye l ? Voye logo, foto ak lòt eleman grafik si genyen.
-5. Tèks sou badge yo — non, tit, logo, evènman, elatriye.
-6. Koulè — èske badge yo dwe gen yon koulè espesifik ?
-7. Dat limit livrezon — tan pwodiksyon an te endike kòm 3 a 4 jou.
-8. Livrezon — èske w ap vin chèche yo oswa nou dwe livre yo ?
-9. Peman — peman total oswa fakti ak akont ?
+Pou nou ka prepare yon proforma pou ou kliyan, si w konte fè plizyè badge, men enfòmasyon ou dwe voye ba nou:
 
-Lè nou gen tout detay sa yo, n ap kapab prepare yon proforma avèk pri total, detay sèvis la ak kondisyon peman an.`,
+1. Kantite badge yo – Konbyen badge w ap bezwen an total?
+2. Gwosè badge yo – (Egzanp: 5.8cm, 7.5cm, elatriye)
+3. Fòma badge yo – (Rond, kare, oval, elatriye)
+4. Design – Èske nou gen yon modèl pa nou deja, oswa se nou ki pral kreye l pou ou? (Voye logo, foto chak grenn moun, oswa tout eleman siplemantè grafik si nou gen pa nou)
+5. Tekst sou badge yo – Ki sa ki ekri sou chak badge? (Non, tit, logo, evènman, elatriye)
+6. Koulè – Eske badge yo pral gen yon koulè spesifik?
+7. Dat limit livrezon – Pou ki dat n ap bezwen badge yo? Paske nou remèt yo sou 3 a 4 jou.
+8. Livrezon – Eske nou ki pral vin chèche yo oswa nou dwe livre yo pou nou? (Si wi, voye adrès la)
+9. Peman – Nou ka peye tout anvan oswa nou vle yon fakti ak yon akont?
+
+Lè nou gen tout detay sa yo, n ap kapab prepare yon bon proforma avèk pri total, detay sou sèvis w ap bezwen an, ak tout kondisyon peman an.
+
+Mèsi pou bon konprann ou kliyan.`,
     price: null,
     conditions: "Le délai de 3 à 4 jours figure dans le contenu source ; confirmer le délai réel selon la commande avant engagement.",
     requires_human: false,
@@ -213,20 +217,57 @@ Lè nou gen tout detay sa yo, n ap kapab prepare yon proforma avèk pri total, d
     title: "Questionnaire de brief pour création de logo",
     keywords: ["logo", "identité visuelle", "brief", "marque", "couleur", "typographie", "branding"],
     intents: ["logo", "brief", "identite-visuelle"],
-    content: `Merci pour votre intérêt concernant la création de votre logo. Afin de concevoir une identité visuelle cohérente, professionnelle et alignée à votre marque, voici les informations nécessaires :
+    content: `Merci pour votre intérêt concernant la création de votre logo.
 
-1. Informations générales : nom exact à afficher ; slogan et souhait de l'intégrer ; description de l'activité.
-2. Identité et objectifs : trois mots définissant la marque ; message ou émotion à transmettre ; raison de créer ou refaire le logo.
-3. Public cible : client idéal ou audience principale ; marché local, national ou international.
-4. Inspirations et style : exemples de logos appréciés et raisons ; styles à éviter ; style souhaité (minimaliste, premium, moderne, typographique, géométrique, etc.).
-5. Couleurs et typographie : couleurs à privilégier et à éviter ; préférence typographique.
-6. Concurrence : principaux concurrents ; souhait de se rapprocher ou de se différencier de leur style.
-7. Utilisation : supports où le logo sera utilisé ; versions spécifiques nécessaires (transparent, monochrome, horizontal, vertical).
-8. Contraintes et ressources : ancien logo et éléments à conserver ; contraintes techniques.
-9. Logistique : délai souhaité ; budget prévu ; moyen de communication préféré.
-10. Informations supplémentaires : marque à long terme ou court terme ; mission de l'entreprise ; projection de la marque dans 5 à 10 ans.
+Afin de concevoir une identité visuelle cohérente, professionnelle et parfaitement alignée à votre marque, j’ai besoin de quelques informations essentielles.
 
-Une fois ces informations reçues, nous proposons une direction créative claire avant de commencer la conception.`,
+1. Informations générales
+1. Nom exact à afficher sur le logo :
+2. Slogan (si oui, souhaitez-vous l’intégrer au logo ?) :
+3. Décrivez brièvement votre activité :
+
+2. Identité & objectifs
+4. Trois mots qui définissent votre marque :
+5. Message ou émotion que le logo doit transmettre :
+6. Pourquoi souhaitez-vous créer / refaire votre logo maintenant ?
+
+3. Public cible
+7. Qui est votre client idéal ou votre audience principale ?
+8. Marché ciblé (local, national, international) :
+
+4. Inspirations & style
+9. Avez-vous des exemples de logos que vous aimez ? Pourquoi ?
+10. Y a-t-il des styles que vous n’aimez pas ?
+11. Style souhaité (minimaliste, premium, moderne, typographique, géométrique, etc.) :
+
+5. Couleurs & typographie
+12. Couleurs à privilégier :
+13. Couleurs à éviter :
+14. Préférence typographique (moderne, serif, manuscrite, futuriste…) :
+
+6. Concurrence
+15. Vos principaux concurrents :
+16. Souhaitez-vous vous rapprocher ou vous différencier de leur style ?
+
+7. Utilisation du logo
+17. Où sera utilisé le logo (site web, packaging, vêtements, réseaux sociaux…) ?
+18. Besoin de versions spécifiques (fond transparent, monochrome, horizontal, vertical…) ?
+
+8. Contraintes & ressources
+19. Avez-vous un ancien logo ? Souhaitez-vous garder certains éléments ?
+20. Contraintes techniques particulières ?
+
+9. Logistique
+21. Délai souhaité :
+22. Budget prévu :
+23. Mode de communication préféré (WhatsApp, email, téléphone) :
+
+10. Informations supplémentaires
+24. Voulez-vous une marque à long terme ou à court terme ?
+25. Quelle est la mission de votre entreprise ?
+26. Voyez-vous votre entreprise dans 5 à 10 ans avec ce même logo que vous souhaitez créer ?
+
+Une fois ces informations reçues, je vous propose une direction créative claire avant de commencer la phase de conception.`,
     price: null,
     conditions: "Le questionnaire collecte le brief ; le prix et le délai nécessitent une proposition commerciale validée.",
     requires_human: false,
