@@ -6,7 +6,11 @@ export default [
     title: "Services streaming Focus Topup",
     keywords: ["streaming", "abonnement", "netflix", "disney plus", "prime video", "crunchyroll", "plateforme"],
     intents: ["services", "streaming", "abonnement"],
-    content: "Service Streaming :\\n• Netflix\\n• Disney Plus\\n• Prime Video\\n• Crunchyroll.",
+    content: `Service Streaming :
+• Netflix
+• Disney Plus
+• Prime Video
+• Crunchyroll.`,
     price: null,
     conditions: "Les prix, disponibilités, durées et modalités de chaque abonnement doivent être confirmés par l'équipe.",
     requires_human: false,
