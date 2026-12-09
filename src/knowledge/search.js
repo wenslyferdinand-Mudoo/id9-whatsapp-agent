@@ -5,7 +5,7 @@ const DOMAIN_TERMS = {
   "focus-photographie": ["focus photographie", "photographie", "photo", "photoshoot", "shooting", "graduation", "gradué", "mariage", "mariage civil", "tan"],
   "focus-topup": ["focus topup", "topup", "streaming", "crunchyroll", "netflix", "disney", "prime video", "abonnement"],
 };
-const PAYMENT_TERMS = ["paiement", "payer", "payé", "paie", "pay", "paypal", "moncash", "natcash", "western union", "capital bank", "compte bancaire", "rib", "preuve de paiement", "coordonnées bancaires", "transaction", "peye", "peman", "prèv peman", "kont labank", "kont bank"];
+const PAYMENT_TERMS = ["paiement", "payer", "payé", "paie", "pay", "paypal", "moncash", "natcash", "western union", "capital bank", "compte bancaire", "rib", "preuve de paiement", "coordonnées bancaires", "transaction", "peye", "peman", "prèv peman", "kont labank", "kont bank", "acompte", "acompte", "depot", "depo", "proforma", "devis", "deposit"];
 const INTENT_TERMS = {
   tarif: ["prix", "tarif", "combien", "coût", "cout", "usd", "gds", "htg"],
   package: ["package", "pack", "forfait", "offre"],
@@ -35,7 +35,7 @@ export function detectKnowledgeDomain(query) {
   return scores[0].domain;
 }
 
-export function searchKnowledge(query, { domain = null, limit = 4 } = {}) {
+export function searchKnowledge(query, { domain = null, limit = 5 } = {}) {
   const raw = String(query ?? "").trim();
   if (!raw) return { matches: [], domain: domain ?? null, requires_human: true, reason: "La demande doit être précisée." };
 
