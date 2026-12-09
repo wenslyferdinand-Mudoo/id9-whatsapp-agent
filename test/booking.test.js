@@ -4,6 +4,8 @@ const { DateTime } = await import("luxon");
 const { availableSlots, book, cancel, listUpcoming, dueReminders, markReminderFailed, markReminded } = await import("../src/booking.js");
 const db = (await import("../src/db.js")).default;
 const { config: C } = await import("../src/config.js");
+const { getContactStatus, setContactStatus } = await import("../src/db.js");
+const { sendDueReminders } = await import("../src/reminders.js");
 
 // prochain jour ouvré d'au moins 2 jours
 let d = DateTime.now().setZone(C.timezone).plus({ days: 2 });
@@ -50,5 +52,41 @@ const idR2 = Number(rowR2.lastInsertRowid);
 markReminded(idR2);
 assert.ok(!dueReminders().some((x) => x.id === idR2), "un rappel envoyé n'est jamais reproposé");
 assert.equal(markReminderFailed(idR2, "trop tard"), 0, "un rappel envoyé ne peut plus échouer");
+
+
+
+// consentement : seuls les contacts actifs reçoivent un rappel automatique.
+const reminderCases = [
+  ["50970000001", "active"],
+  ["50970000002", "inactive"],
+  ["50970000003", "awaiting_consent"],
+  ["50970000004", "declined"],
+];
+const reminderIds = [];
+for (const [phone, status] of reminderCases) {
+  setContactStatus(phone, status);
+  const start = DateTime.utc().plus({ hours: 12 });
+  const row = insR.run(phone, "Test consentement", "consultation", start.toISO(), start.plus({ minutes: 30 }).toISO(), created);
+  reminderIds.push({ phone, id: Number(row.lastInsertRowid), status });
+}
+const reminderSends = [];
+const reminderResult = await sendDueReminders(async (payload) => {
+  reminderSends.push(payload.to);
+  return true;
+}, { templateName: "test_template" });
+assert.deepEqual(reminderSends, ["50970000001"], "seul le contact active reçoit le rappel");
+assert.deepEqual(reminderResult, { sent: 1, skipped: 3, failed: 0 });
+for (const item of reminderIds) {
+  const row = db.prepare("select reminder_sent, reminder_attempts from appointments where id=?").get(item.id);
+  if (item.status === "active") {
+    assert.equal(row.reminder_sent, 1, "le rappel actif est marqué envoyé");
+  } else {
+    assert.equal(row.reminder_sent, 0, `le rappel ${item.status} reste non envoyé`);
+    assert.equal(row.reminder_attempts, 0, "un rappel bloqué par le consentement ne consomme aucune tentative");
+  }
+  assert.equal(getContactStatus(item.phone), item.status);
+}
+
+console.log("OK : les rappels automatiques respectent le consentement explicite");
 
 console.log("OK : tous les tests passent");
