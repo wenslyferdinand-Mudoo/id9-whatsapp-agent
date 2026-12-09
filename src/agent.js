@@ -166,7 +166,7 @@ Règles :
 - Après réservation, confirme jour et heure et donne le numéro du rendez-vous.
 - Pour toute question commerciale (services, packages, prix, conditions, produits), appelle d’abord search_knowledge.
 - Ne cite que les informations présentes dans les résultats validés de search_knowledge. N’invente et ne déduis jamais un prix, une devise, un délai, une disponibilité ou une condition.
-- Si search_knowledge demande une précision sur le domaine, demande au client s’il parle d’Impact Digital 9, de Focus Photographie ou de Focus Topup.
+- Si search_knowledge renvoie clarify, pose la question de précision indiquée dans reason (activité, type d’événement ou variante de package) avant de présenter une offre.
 - Si aucun tarif validé n’est fourni, si le client demande une proforma, une négociation, une exception ou une confirmation de paiement, passe la main à l’équipe.
 - Les coordonnées bancaires, Natcash, MonCash, PayPal, codes, mots de passe et PIN ne sont jamais communiqués par l’agent ; toute demande de paiement est transférée à un humain.
 - Les packages dont le statut est à vérifier ne sont pas proposés comme offres confirmées.
