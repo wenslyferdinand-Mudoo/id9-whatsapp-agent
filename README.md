@@ -9,7 +9,7 @@ Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les
 - `src/agent.js` : Gemini (palier gratuit) ou Claude + 5 outils (créneaux, réserver, lister, annuler, passer la main). Le numéro du client vient du serveur, jamais du modèle.
 - `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)
 - `src/reminders.js` : rappels J-1 par template (optionnel)
-- `src/config.js` : **à adapter** — horaires, services, durée, fuseau (par défaut Port-au-Prince)
+- `src/config.js` : **à adapter** — horaires, services, durée, fuseau (par défaut Port-au-Prince). Le bloc `about` (fondateur, année, devise, activité) alimente le prompt : l'agent répond directement aux questions institutionnelles sans transfert.
 - `test/` : `npm test` (créneaux, boucle de l'agent avec faux Claude, relais, rappels)
 - `.agents/skills/` : skills Kapso installés (`integrate`, `automate`, `observe`, `calling`) — à relire avant usage
 
