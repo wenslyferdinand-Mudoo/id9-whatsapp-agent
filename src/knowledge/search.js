@@ -5,7 +5,7 @@ const DOMAIN_TERMS = {
   "focus-photographie": ["focus photographie", "photographie", "photo", "photoshoot", "shooting", "graduation", "gradué", "mariage", "mariage civil", "tan"],
   "focus-topup": ["focus topup", "topup", "streaming", "crunchyroll", "netflix", "disney", "prime video", "abonnement"],
 };
-const PAYMENT_TERMS = ["paiement", "payer", "payé", "paie", "pay", "paypal", "moncash", "natcash", "western union", "capital bank", "compte bancaire", "rib", "preuve de paiement", "coordonnées bancaires", "transaction"];
+const PAYMENT_TERMS = ["paiement", "payer", "payé", "paie", "pay", "paypal", "moncash", "natcash", "western union", "capital bank", "compte bancaire", "rib", "preuve de paiement", "coordonnées bancaires", "transaction", "peye", "peman", "prèv peman", "kont labank", "kont bank"];
 const INTENT_TERMS = {
   tarif: ["prix", "tarif", "combien", "coût", "cout", "usd", "gds", "htg"],
   package: ["package", "pack", "forfait", "offre"],
