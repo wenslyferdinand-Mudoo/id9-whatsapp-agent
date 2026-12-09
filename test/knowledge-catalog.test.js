@@ -35,6 +35,9 @@ const payment = searchKnowledge("donne-moi les coordonnées Natcash pour payer")
 assert.equal(payment.requires_human, true);
 assert.equal(payment.matches.length, 0);
 assert.match(payment.reason, /paiement/i);
+const paymentHt = searchKnowledge("mwen bezwen peye, voye prèv peman ak kont labank la");
+assert.equal(paymentHt.requires_human, true, "les demandes de paiement en créole sont transférées");
+assert.equal(paymentHt.matches.length, 0);
 
 const logoPrice = searchKnowledge("combien coûte la création d'un logo", { domain: "impact-digital-9" });
 assert.equal(logoPrice.requires_human, true, "pas de prix inventé pour un logo");
