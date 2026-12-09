@@ -61,7 +61,7 @@ export function searchKnowledge(query, { domain = null, limit = 4 } = {}) {
       if (titleWords.has(word)) score += 3;
       if (contentWords.has(word)) score += 1;
     }
-    if (entry.intents.some((intent) => inferredIntents.includes(intent))) score += 5;
+    if (entry.intents.some((intent) => intent !== "tarif" && inferredIntents.includes(intent))) score += 5;
     if (detectedDomain && entry.domain === detectedDomain) score += 2;
     return { entry, score };
   }).filter((item) => item.score >= 4).sort((a, b) => b.score - a.score);
