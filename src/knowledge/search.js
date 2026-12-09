@@ -1,7 +1,7 @@
 import { listKnowledge } from "./index.js";
 
 const DOMAIN_TERMS = {
-  "impact-digital-9": ["id9", "impact digital", "design", "logo", "flyer", "badge", "tableau", "tasse", "packaging", "web", "site internet", "impression", "commande"],
+  "impact-digital-9": ["id9", "impact digital", "design", "logo", "flyer", "badge", "tableau", "tasse", "packaging", "web", "site internet", "impression", "commande", "photo", "shooting"],
   "focus-photographie": ["focus photographie", "photographie", "photo", "photoshoot", "shooting", "graduation", "gradué", "mariage", "mariage civil", "tan"],
   "focus-topup": ["focus topup", "topup", "streaming", "crunchyroll", "netflix", "disney", "prime video", "abonnement"],
 };
