@@ -136,7 +136,7 @@ Service Streaming :
 Mèsi pou bon konprann ou.`,
     price: null,
     conditions: "Le montant final est communiqué sur proforma après clarification du besoin. Le client valide la maquette avant finalisation.",
-    requires_human: true,
+    requires_human: false,
     status: "validated",
     version: "1.0",
     source: "Réponse rapide WhatsApp Business fournie le 2026-12-09"
@@ -201,7 +201,7 @@ Mèsi pou bon konprann ou.`,
 Lè nou gen tout detay sa yo, n ap kapab prepare yon proforma avèk pri total, detay sèvis la ak kondisyon peman an.`,
     price: null,
     conditions: "Le délai de 3 à 4 jours figure dans le contenu source ; confirmer le délai réel selon la commande avant engagement.",
-    requires_human: true,
+    requires_human: false,
     status: "validated",
     version: "1.0",
     source: "Réponse rapide WhatsApp Business fournie le 2026-12-09"
@@ -229,7 +229,7 @@ Lè nou gen tout detay sa yo, n ap kapab prepare yon proforma avèk pri total, d
 Une fois ces informations reçues, nous proposons une direction créative claire avant de commencer la conception.`,
     price: null,
     conditions: "Le questionnaire collecte le brief ; le prix et le délai nécessitent une proposition commerciale validée.",
-    requires_human: true,
+    requires_human: false,
     status: "validated",
     version: "1.0",
     source: "Réponse rapide WhatsApp Business fournie le 2026-12-09"
