@@ -1,14 +1,15 @@
 # Agent WhatsApp de prise de rendez-vous — ID9 Agency (via Kapso)
 
-Un client écrit sur WhatsApp, l'IA (Gemini gratuit ou Claude) propose des créneaux réels, attend un « oui », puis réserve.
-Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les prix, devis et plaintes.
+Un client écrit sur WhatsApp après avoir activé volontairement l'assistant. L'IA répond aux questions commerciales à partir du catalogue validé (ID9, Focus Photographie, Focus Topup) et gère les rendez-vous.
 
 ## Fonctionnement
 - `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur)
 - `src/consent.js` : activation volontaire avec `ID9`, acceptation `OUI`, refus/arrêt `NON` ou `STOP` ; les contacts inactifs ne reçoivent aucune réponse automatique
-- `src/agent.js` : Gemini (palier gratuit) ou Claude + 5 outils (créneaux, réserver, lister, annuler, passer la main). Le numéro du client vient du serveur, jamais du modèle.
+- `src/agent.js` : Gemini (palier gratuit) ou Claude + 6 outils (créneaux, réserver, lister, annuler, recherche commerciale, passer la main). Le numéro du client vient du serveur, jamais du modèle.
 - `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)
 - `src/reminders.js` : rappels J-1 par template (optionnel)
+- `src/knowledge/` : catalogue commercial en lecture seule, recherche déterministe et trois domaines indépendants ; seules les entrées validées sont exposées.
+- `docs/knowledge-base.md` : guide de mise à jour, sécurité des paiements et points à confirmer.
 - `src/config.js` : **à adapter** — horaires, services, durée, fuseau (par défaut Port-au-Prince). Le bloc `about` (fondateur, année, devise, activité) alimente le prompt : l'agent répond directement aux questions institutionnelles sans transfert.
 - `test/` : `npm test` (créneaux, boucle de l'agent avec faux Claude, relais, rappels)
 - `.agents/skills/` : skills Kapso installés (`integrate`, `automate`, `observe`, `calling`) — à relire avant usage
