@@ -50,7 +50,7 @@ assert.equal(ambiguous.requires_human, false);
 const silverAmbiguous = searchKnowledge("prix du package Silver", { domain: "focus-photographie" });
 assert.equal(silverAmbiguous.clarify, true, "Silver doit être distingué entre Graduation et Mariage");
 
-const topup = searchKnowledge("règles de partage du compte", { domain: "focus-topup" });
+const topup = searchKnowledge("règles du profil et du PIN", { domain: "focus-topup" });
 assert.equal(topup.requires_human, false);
 assert.ok(topup.matches.some((entry) => entry.id === "topup-account-rules-fr" || entry.id === "topup-account-rules-ht"));
 
