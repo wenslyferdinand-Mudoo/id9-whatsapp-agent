@@ -21,6 +21,7 @@ const INTENT_TERMS = {
 const normalize = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const words = (value) => normalize(value).match(/[a-z0-9]+/g) ?? [];
 const containsPhrase = (text, phrases) => phrases.some((phrase) => normalize(text).includes(normalize(phrase)));
+const containsPaymentIntent = (text) => PAYMENT_TERMS.some((term) => term.includes(" ") ? normalize(text).includes(normalize(term)) : words(text).includes(normalize(term)));
 
 export function detectKnowledgeDomain(query) {
   const text = normalize(query);
@@ -41,7 +42,7 @@ export function searchKnowledge(query, { domain = null, limit = 4 } = {}) {
   if (containsPhrase(raw, ["mariage civil"])) {
     return { matches: [], domain: "focus-photographie", requires_human: true, reason: "Le package Mariage civil contient une formulation de livraison à clarifier par l'équipe." };
   }
-  if (containsPhrase(raw, PAYMENT_TERMS)) {
+  if (containsPaymentIntent(raw)) {
     return { matches: [], domain: domain ?? detectKnowledgeDomain(raw), requires_human: true, reason: "Demande de paiement : un membre de l'équipe doit communiquer les instructions et vérifier la transaction." };
   }
 
