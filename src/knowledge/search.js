@@ -38,6 +38,9 @@ export function searchKnowledge(query, { domain = null, limit = 4 } = {}) {
   if (!raw) return { matches: [], domain: domain ?? null, requires_human: true, reason: "La demande doit être précisée." };
 
   // Les données de paiement ne sont jamais exposées par le catalogue, même si le modèle les réclame.
+  if (containsPhrase(raw, ["mariage civil"])) {
+    return { matches: [], domain: "focus-photographie", requires_human: true, reason: "Le package Mariage civil contient une formulation de livraison à clarifier par l'équipe." };
+  }
   if (containsPhrase(raw, PAYMENT_TERMS)) {
     return { matches: [], domain: domain ?? detectKnowledgeDomain(raw), requires_human: true, reason: "Demande de paiement : un membre de l'équipe doit communiquer les instructions et vérifier la transaction." };
   }
