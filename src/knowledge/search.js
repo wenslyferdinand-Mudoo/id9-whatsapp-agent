@@ -46,6 +46,9 @@ export function searchKnowledge(query, { domain = null, limit = 4 } = {}) {
   }
 
   const detectedDomain = domain ?? detectKnowledgeDomain(raw);
+  if (detectedDomain === "focus-photographie" && containsPhrase(raw, ["silver", "gold"]) && !containsPhrase(raw, ["graduation", "gradué", "mariage", "wedding"])) {
+    return { matches: [], domain: detectedDomain, clarify: true, requires_human: false, reason: "Le package Silver ou Gold existe en Graduation et en Mariage. Demander quel événement concerne la demande." };
+  }
   const queryWords = new Set(words(raw));
   const inferredIntents = Object.entries(INTENT_TERMS)
     .filter(([, terms]) => containsPhrase(raw, terms))
