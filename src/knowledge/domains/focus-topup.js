@@ -1,5 +1,21 @@
 export default [
   {
+    id: "topup-streaming-platforms",
+    domain: "focus-topup",
+    kind: "service",
+    title: "Services streaming Focus Topup",
+    keywords: ["streaming", "abonnement", "netflix", "disney plus", "prime video", "crunchyroll", "plateforme"],
+    intents: ["services", "streaming", "abonnement"],
+    content: "Service Streaming :\\n• Netflix\\n• Disney Plus\\n• Prime Video\\n• Crunchyroll.",
+    price: null,
+    conditions: "Les prix, disponibilités, durées et modalités de chaque abonnement doivent être confirmés par l'équipe.",
+    requires_human: false,
+    status: "validated",
+    version: "1.0",
+    source: "Réponse rapide WhatsApp Business fournie le 2026-12-09"
+  },
+
+  {
     id: "topup-account-rules-fr",
     domain: "focus-topup",
     kind: "condition",
