@@ -152,7 +152,7 @@ Mèsi pou bon konprann ou.`,
 • 11x17 PVC : 3 500 GDS
 • 18x24 PVC : 4 550 GDS
 • 24x36 PVC : 8 000 GDS.`,
-    price: { currency: "HTG", unit: "format" },
+    price: { currency: "GDS", unit: "format" },
     conditions: "Les prix dépendent du format demandé.",
     requires_human: false,
     status: "validated",
@@ -172,7 +172,7 @@ Mèsi pou bon konprann ou.`,
 • Tasse à Cuillère : 1 800 GDS
 • Tasse Fond Coloré : 1 750 GDS
 • Tasse Simple : 1 500 GDS.`,
-    price: { currency: "HTG", unit: "modèle" },
+    price: { currency: "GDS", unit: "modèle" },
     conditions: null,
     requires_human: false,
     status: "validated",
