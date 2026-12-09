@@ -1,3 +1,5 @@
+process.env.DB_PATH = ":memory:";
+process.env.ANTHROPIC_API_KEY = "test";
 import assert from "node:assert/strict";
 import { DOMAINS, listKnowledge } from "../src/knowledge/index.js";
 import { detectKnowledgeDomain, searchKnowledge } from "../src/knowledge/search.js";
@@ -49,4 +51,35 @@ const topup = searchKnowledge("règles de partage du compte", { domain: "focus-t
 assert.equal(topup.requires_human, false);
 assert.ok(topup.matches.some((entry) => entry.id === "topup-account-rules-fr" || entry.id === "topup-account-rules-ht"));
 
-console.log("OK : catalogue commercial, filtrage, recherche, domaines et protections");
+// Intégration réelle de l'outil dans la boucle Claude, avec fournisseur simulé.
+const { handleMessage, _setClient } = await import("../src/agent.js");
+const { isMuted } = await import("../src/db.js");
+const tu = (id, name, input) => ({ stop_reason: "tool_use", content: [{ type: "tool_use", id, name, input }] });
+const txt = (text) => ({ stop_reason: "end_turn", content: [{ type: "text", text }] });
+const fake = (script) => {
+  const calls = [];
+  return { calls, messages: { create: async (request) => (calls.push(JSON.parse(JSON.stringify(request))), script.shift()) } };
+};
+
+let f = fake([
+  tu("knowledge-1", "search_knowledge", { query: "prix tableau PVC 18x24", domain: "impact-digital-9" }),
+  txt("Le tableau PVC 18x24 coûte 4 550 GDS.")
+]);
+_setClient(f);
+const commercial = await handleMessage({ phone: "50911110001", text: "Combien coûte le tableau PVC 18x24 ?" });
+assert.equal(commercial.reply, "Le tableau PVC 18x24 coûte 4 550 GDS.");
+assert.equal(commercial.events.length, 0);
+assert.ok(f.calls[0].tools.some((tool) => tool.name === "search_knowledge"));
+const toolResult = JSON.parse(f.calls[1].messages.at(-1).content[0].content);
+assert.ok(toolResult.matches.some((entry) => entry.id === "id9-pvc-prices"));
+
+f = fake([
+  tu("knowledge-2", "search_knowledge", { query: "coordonnées Natcash pour payer" }),
+  txt("Je transmets votre demande à l'équipe pour les instructions de paiement.")
+]);
+_setClient(f);
+const paymentHandoff = await handleMessage({ phone: "50911110002", text: "Envoie-moi le numéro Natcash." });
+assert.equal(paymentHandoff.events[0]?.type, "handoff");
+assert.ok(isMuted("50911110002"), "une demande de paiement active le relais humain");
+
+console.log("OK : catalogue commercial, filtrage, recherche, domaines, intégration agent et protections");
