@@ -107,7 +107,33 @@ export const SERVICE_FORMS = {
 
 // Garde-fous données sensibles : clés ET valeurs contrôlées à chaque écriture.
 export const SENSITIVE_KEY = /rib|compte|card|carte|cvv|pin|mot.?de.?passe|password|bank|banque|natcash|moncash|paypal|western.?union|numero.?de.?compte/i;
-export const SENSITIVE_VALUE = /(\brib\b|code\s*(?:pin|de\s+verification)|num[ée]ro\s+de\s+carte|card\s+number|cvv|mot\s+de\s+passe|password|coordonn[ée]es\s+bancaires|account\s+number)/i;
+// Valeurs : mots-clés de paiement avec contexte + motifs ciblés.
+// Volontairement contextuels pour ne pas rejeter les téléphones pro ni les
+// nombres métier (dates, quantités, budgets) sans rapport avec un paiement.
+// Limite connue : le filtrage par regex ne couvre pas toutes les formes
+// (IBAN sans libellé, numéro de compte sans mot-clé, etc.).
+export const SENSITIVE_VALUE = new RegExp(
+  [
+    String.raw`\brib\b`,
+    String.raw`code\s*(?:pin|de\s+v[ée]rification)`,
+    String.raw`num[ée]ro\s+de\s+carte`,
+    String.raw`card\s+number`,
+    String.raw`mot\s+de\s+passe`,
+    String.raw`password`,
+    String.raw`coordonn[ée]es\s+bancaires`,
+    String.raw`account\s+number`,
+    // CVV / CVC / PIN : mot-clé suivi de 3-4 chiffres (ex. « cvv: 123 », « pin 4321 »)
+    String.raw`(?:\bcvv\b|\bcvc\b|cryptogramme|\bpin\b)[^0-9]{0,20}\d{3,4}\b`,
+    // Cartes bancaires : 4 groupes de 4 chiffres ou 13-19 chiffres consécutifs
+    String.raw`\b\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b`,
+    String.raw`\b\d{13,19}\b`,
+    // MonCash / NatCash / PayPal / Western Union / Airtm : nom du service
+    // suivi (ou précédé) d'un numéro d'au moins 7 chiffres à proximité.
+    String.raw`(?:moncash|natcash|paypal|western\s*union|airtm)\b[\s\S]{0,40}?\d(?:[\s-]?\d){6,}`,
+    String.raw`\d(?:[\s-]?\d){6,}[\s\S]{0,40}?\b(?:moncash|natcash|paypal|western\s*union|airtm)\b`,
+  ].join("|"),
+  "i"
+);
 
 export const formForService = (serviceId) => {
   const formKey = SERVICE_FORMS[serviceId];

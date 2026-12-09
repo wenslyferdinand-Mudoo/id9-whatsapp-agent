@@ -103,6 +103,41 @@ const P = (n) => `7000000000${n}`;
   assert.ok(r.rejected.includes("budget"));
 }
 
+// ---------- 6b. Paiements sans libellé, cartes, CVV/PIN : rejetés ----------
+{
+  const phone = P("06b");
+  startQuote({ phone, serviceId: "branding" });
+  const r = updateQuote({ phone, fields: {
+    style: "mon moncash 3700123456",
+    references: "natcash : 509 38 46 29 92",
+    contraintes: "cvv: 123",
+    budget: "carte 4111 1111 1111 1111",
+    slogan: "4111111111111111",
+    logo_existant: "mon pin 4321",
+  } });
+  for (const k of ["style", "references", "contraintes", "budget", "slogan", "logo_existant"]) {
+    assert.equal(r.quote.fields[k], undefined, `${k} : valeur sensible non stockée`);
+    assert.ok(r.rejected.includes(k), `${k} : signalé comme rejeté`);
+  }
+}
+
+// ---------- 6c. Téléphones pro et nombres métier : acceptés ----------
+{
+  const phone = P("06c");
+  startQuote({ phone, serviceId: "branding" });
+  const r = updateQuote({ phone, fields: {
+    references: "inspirations pinterest et Behance, tel 509 38 46 29 92",
+    delai: "avant le 12-25-2026",
+    budget: "environ 5000 HTG",
+    activite: "studio photo depuis 2015, 12 employés",
+  } });
+  assert.equal(r.rejected.length, 0, "aucun faux positif");
+  assert.equal(r.quote.fields.references, "inspirations pinterest et Behance, tel 509 38 46 29 92");
+  assert.equal(r.quote.fields.delai, "avant le 12-25-2026");
+  assert.equal(r.quote.fields.budget, "environ 5000 HTG");
+  assert.equal(r.quote.fields.activite, "studio photo depuis 2015, 12 employés");
+}
+
 // ---------- 7. Idempotence submit ----------
 {
   const phone = P("07");
