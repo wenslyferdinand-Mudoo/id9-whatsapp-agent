@@ -4,7 +4,7 @@ export default [
     domain: "focus-photographie",
     kind: "package",
     title: "BRONZE Graduation Package",
-    keywords: ["graduation", "gradué", "graduée", "bronze", "cérémonie", "album", "usb", "250"],
+    keywords: ["graduation", "gradué", "graduée", "bronze", "cérémonie", "album", "usb", "250", "shooting", "photo"],
     intents: ["package", "graduation", "prix", "tarif"],
     content: `BRONZE Graduation Package — 250 $ USD
 • Photos pendant la cérémonie de graduation.
@@ -23,7 +23,7 @@ export default [
     domain: "focus-photographie",
     kind: "package",
     title: "SILVER Graduation Package",
-    keywords: ["graduation", "silver", "préparation", "cérémonie", "album", "tasse", "350"],
+    keywords: ["graduation", "silver", "préparation", "cérémonie", "album", "tasse", "350", "shooting", "photo"],
     intents: ["package", "graduation", "prix", "tarif"],
     content: `SILVER Graduation Package — 350 $ USD
 • Photos de la préparation (tenue, cap & gown, etc.).
@@ -44,7 +44,7 @@ export default [
     domain: "focus-photographie",
     kind: "package",
     title: "GOLD Graduation Package",
-    keywords: ["graduation", "gold", "préparation", "cérémonie", "bannière", "pvc", "450"],
+    keywords: ["graduation", "gold", "préparation", "cérémonie", "bannière", "pvc", "450", "shooting", "photo"],
     intents: ["package", "graduation", "prix", "tarif"],
     content: `GOLD Graduation Package — 450 $ USD
 • Séance photo complète : préparation + cérémonie.
@@ -65,7 +65,7 @@ export default [
     domain: "focus-photographie",
     kind: "package",
     title: "Mini Session Graduation",
-    keywords: ["graduation", "mini session", "mini", "20 photos", "200"],
+    keywords: ["graduation", "mini session", "mini", "20 photos", "200", "shooting", "photo"],
     intents: ["package", "graduation", "prix", "tarif"],
     content: `Mini Session Graduation — 200 $ USD
 • Environ 20 photos professionnelles.
@@ -83,7 +83,7 @@ export default [
     domain: "focus-photographie",
     kind: "package",
     title: "TAN Wedding Package",
-    keywords: ["mariage", "tan", "célébration", "album", "250"],
+    keywords: ["mariage", "tan", "célébration", "album", "250", "shooting", "photo"],
     intents: ["package", "mariage", "prix", "tarif"],
     content: `TAN Package — 250 $ USD
 • Photos à la célébration.
@@ -102,7 +102,7 @@ export default [
     domain: "focus-photographie",
     kind: "package",
     title: "SILVER Wedding Package",
-    keywords: ["mariage", "silver", "préparation", "célébration", "tasse couple", "350"],
+    keywords: ["mariage", "silver", "préparation", "célébration", "tasse couple", "350", "shooting", "photo"],
     intents: ["package", "mariage", "prix", "tarif"],
     content: `SILVER Package — 350 $ USD
 • Photos à la préparation.
@@ -123,7 +123,7 @@ export default [
     domain: "focus-photographie",
     kind: "package",
     title: "GOLD Wedding Package",
-    keywords: ["mariage", "gold", "préparation", "célébration", "bannière", "tableau pvc", "450"],
+    keywords: ["mariage", "gold", "préparation", "célébration", "bannière", "tableau pvc", "450", "shooting", "photo"],
     intents: ["package", "mariage", "prix", "tarif"],
     content: `GOLD Package — 450 $ USD
 • Photos à la préparation.
