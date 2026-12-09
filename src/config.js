@@ -1,6 +1,12 @@
 // À ADAPTER : horaires, services et ton de l'agence.
 export const config = {
   agencyName: "Impact Digital 9 (ID9 Agency)",
+  about: {
+    founder: "Wensly Ferdinand",
+    founded: 2018,
+    motto: "Be impactful",
+    activity: "agence de création et de services digitaux",
+  },
   displayNumber: "50931634848", // numéro WhatsApp de l'agence (sert à retrouver son phone_number_id)
   timezone: "America/Port-au-Prince",
   slotMinutes: 30,       // durée de chaque rendez-vous
