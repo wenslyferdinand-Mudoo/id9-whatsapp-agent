@@ -19,44 +19,123 @@ export const _setHttpFetch = (f) => (httpFetch = f); // pour les tests
 const fetchKapso = (url, options = {}, timeoutMs = KAPSO_TIMEOUT_MS) =>
   httpFetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
 
-let phoneId = PHONE_NUMBER_ID || getSetting("phone_number_id") || null;
+// Routage sortant WhatsApp : PHONE_NUMBER_ID (env) est prioritaire et verrouille le numéro
+// métier. Sans configuration explicite, un identifiant n'est appris qu'après vérification
+// auprès de Kapso qu'il correspond au numéro affiché — un webhook reçu sur un autre numéro
+// ne doit jamais détourner les réponses vers le mauvais expéditeur (fenêtre Meta 24 h).
+export function createPhoneIdRouter({
+  envPhoneId = null,
+  initial = null,
+  displayNumber,
+  fetchPhoneNumbers,
+  setSetting,
+  logger = console,
+}) {
+  const locked = Boolean(envPhoneId);
+  let current = envPhoneId || initial || null;
+  const ignored = new Set();
+  let numbersPromise = null;
 
-const learnPhoneId = (id) => {
-  if (id && id !== phoneId) {
-    phoneId = id;
-    setSetting("phone_number_id", id);
-    console.log("phone_number_id détecté :", id);
-  }
-};
+  // La clé settings ne doit jamais contredire la configuration explicite.
+  if (locked && initial !== envPhoneId) setSetting("phone_number_id", envPhoneId);
 
-async function detectPhoneId() {
-  if (phoneId) return;
-  try {
+  const listNumbers = () => (numbersPromise ??= fetchPhoneNumbers().catch(() => null));
+
+  const isBusinessItem = (item) =>
+    JSON.stringify(item).replace(/\D/g, "").includes(displayNumber);
+
+  const businessIds = async () => {
+    const list = await listNumbers();
+    if (!list) return null;
+    return new Set(
+      list.filter(isBusinessItem).map((item) => item.phone_number_id).filter(Boolean),
+    );
+  };
+
+  const warnIgnored = (id) => {
+    if (ignored.has(id)) return;
+    ignored.add(id);
+    logger.warn(`phone_number_id ${id} ignoré : PHONE_NUMBER_ID configuré prime`);
+  };
+
+  const learn = async (id) => {
+    if (typeof id !== "string" || !id.trim()) return current;
+    const candidate = id.trim();
+    if (candidate === current) return current;
+    if (locked) {
+      warnIgnored(candidate);
+      return current;
+    }
+    try {
+      const ids = await businessIds();
+      if (ids?.has(candidate)) {
+        current = candidate;
+        setSetting("phone_number_id", candidate);
+        logger.log("phone_number_id détecté :", candidate);
+      } else {
+        logger.warn(`phone_number_id ${candidate} ignoré : ne correspond pas au numéro professionnel`);
+      }
+    } catch (error) {
+      logger.warn(`phone_number_id ${candidate} non validé :`, error.message);
+    }
+    return current;
+  };
+
+  const detect = async () => {
+    const list = await listNumbers();
+    if (!list) {
+      if (!current) logger.warn("Détection du phone_number_id impossible");
+      return current;
+    }
+    const mine = list.filter(isBusinessItem);
+    const pick = mine.length === 1 ? mine[0] : list.length === 1 ? list[0] : null;
+    if (!pick?.phone_number_id) {
+      logger.warn(
+        "Plusieurs numéros chez Kapso, je l'apprendrai au premier message reçu :",
+        list.map((item) => `${item.name ?? "?"}=${item.phone_number_id}`).join(", "),
+      );
+      return current;
+    }
+    const resolved = pick.phone_number_id;
+    if (locked) {
+      if (current !== resolved)
+        logger.warn(`PHONE_NUMBER_ID (${current}) diffère du numéro métier détecté (${resolved})`);
+      return current;
+    }
+    if (current !== resolved) {
+      current = resolved;
+      setSetting("phone_number_id", resolved);
+      logger.log("phone_number_id détecté :", resolved);
+    }
+    return current;
+  };
+
+  return { learn, detect, get: () => current, locked: () => locked };
+}
+
+const phoneRouter = createPhoneIdRouter({
+  envPhoneId: PHONE_NUMBER_ID?.trim() || null,
+  initial: getSetting("phone_number_id"),
+  displayNumber: C.displayNumber,
+  fetchPhoneNumbers: async () => {
     const response = await fetchKapso("https://api.kapso.ai/platform/v1/whatsapp/phone_numbers", {
       headers: { "X-API-Key": KAPSO_API_KEY },
     });
-    if (!response.ok) return console.warn("Détection du phone_number_id impossible :", response.status);
+    if (!response.ok) return null;
     const body = await response.json();
-    const list = Array.isArray(body) ? body : body.data ?? [];
-    const mine = list.filter((item) => JSON.stringify(item).replace(/\D/g, "").includes(C.displayNumber));
-    const pick = mine.length === 1 ? mine[0] : list.length === 1 ? list[0] : null;
-    if (pick?.phone_number_id) learnPhoneId(pick.phone_number_id);
-    else console.warn(
-      "Plusieurs numéros chez Kapso, je l'apprendrai au premier message reçu :",
-      list.map((item) => `${item.name ?? "?"}=${item.phone_number_id}`).join(", "),
-    );
-  } catch (error) {
-    console.warn("Détection du phone_number_id impossible :", error.message);
-  }
-}
+    return Array.isArray(body) ? body : body.data ?? [];
+  },
+  setSetting,
+});
 
 export async function graph(body, timeoutMs = KAPSO_TIMEOUT_MS) {
-  if (!phoneId) {
+  const pid = phoneRouter.get();
+  if (!pid) {
     console.error("phone_number_id encore inconnu : envoi impossible");
     return false;
   }
   try {
-    const response = await fetchKapso(`https://api.kapso.ai/meta/whatsapp/v24.0/${phoneId}/messages`, {
+    const response = await fetchKapso(`https://api.kapso.ai/meta/whatsapp/v24.0/${pid}/messages`, {
       method: "POST",
       headers: { "X-API-Key": KAPSO_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", ...body }),
@@ -227,7 +306,7 @@ export function createApp(deps = {}) {
   const seenMessage = deps.seen ?? seen;
   const enqueueMessage = deps.enqueue ?? enqueue;
   const processMessage = deps.processMessage ?? process_;
-  const learnPhone = deps.learnPhoneId ?? learnPhoneId;
+  const learnPhone = deps.learnPhoneId ?? phoneRouter.learn;
   const logger = deps.logger ?? console;
   const idempotencyKeys = deps.idempotencyKeys ?? new Set();
 
@@ -287,10 +366,10 @@ function validateEnvironment() {
 
 export function startServer() {
   validateEnvironment();
-  const app = createApp({ WEBHOOK_SECRET, seen, enqueue, processMessage: process_, learnPhoneId });
+  const app = createApp({ WEBHOOK_SECRET, seen, enqueue, processMessage: process_, learnPhoneId: phoneRouter.learn });
   const server = app.listen(PORT, () => {
     console.log(`Agent ID9 sur le port ${PORT}`);
-    detectPhoneId();
+    phoneRouter.detect();
     startReminders(graph);
     // File de notifications : récupération des envois interrompus + retry périodique.
     recoverStaleSending();
