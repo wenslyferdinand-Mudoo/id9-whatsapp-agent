@@ -34,6 +34,11 @@ const setStatus = (id, status, at = now()) =>
 // Vérifie que le dernier message entrant du client est une confirmation explicite.
 // History est écrite par le serveur (jamais par le modèle) : non falsifiable par le LLM.
 const AFFIRMATIVE = /^(oui|ok|d'accord|daccord|correct|exact|exactement|yes|yep|confirmé|confirme|konfime|dako|sipo|wi|absolutely|that's right)\b/i;
+// Une confirmation assortie d'une réserve ou d'une condition n'est pas une approbation.
+// « à » étant non-ASCII, \b ne peut pas le précéder : la locution est testée sans borne initiale.
+const RESERVE = /\b(?:mais|cependant|toutefois|sauf|however|although|sauf erreur|pas sûr|pas sur|peut[- ]?être)\b|à condition\b|\ba condition\b/i;
+// Repli historique : le texte courant est normalement fourni par le contexte agent
+// (userText), qui n'est pas encore persisté dans history au moment de l'appel outil.
 const lastUserMessage = (phone) =>
   loadHistory(phone).filter((m) => m.role === "user").at(-1)?.content ?? "";
 
@@ -63,9 +68,15 @@ export function startQuote({ phone, serviceId }) {
   return { ok: true, quote: publicQuote(row(get(phone))), next_fields: missingFields({ fields: {} }, form) };
 }
 
+// Champs de devis = réponses textuelles : seuls les scalaires simples sont admis.
+// Objets, tableaux, null et NaN/Infinity sont rejetés ; les scalaires non textuels
+// sont convertis explicitement en chaîne avant les contrôles sensibles.
 const sanitizeValue = (v) => {
-  if (typeof v !== "string") return v;
-  const t = v.trim();
+  let t;
+  if (typeof v === "string") t = v.trim();
+  else if (typeof v === "boolean") t = String(v);
+  else if (typeof v === "number" && Number.isFinite(v)) t = String(v);
+  else return { rejected: true };
   if (SENSITIVE_VALUE.test(t)) return { rejected: true };
   return t.slice(0, 500);
 };
@@ -112,11 +123,12 @@ export function updateQuote({ phone, fields }) {
 }
 
 /** Enregistre la confirmation explicite du récapitulatif, liée à la version courante. */
-export function confirmQuote({ phone }) {
+export function confirmQuote({ phone, userText }) {
   const q = get(phone);
   if (!q) return { error: "Aucune demande en cours pour ce client." };
   if (q.status !== "completed") return { error: "Le formulaire est incomplet : nom et e-mail requis." };
-  if (!AFFIRMATIVE.test(lastUserMessage(phone))) {
+  const msg = typeof userText === "string" && userText.trim() ? userText.trim() : lastUserMessage(phone);
+  if (!AFFIRMATIVE.test(msg) || RESERVE.test(msg)) {
     return { error: "Le client n'a pas explicitement confirmé. Résume le dossier et attends un oui clair." };
   }
   db.prepare("update quote_requests set confirmed_version=fields_version, confirmed_at=?, updated_at=? where id=?")
@@ -161,9 +173,10 @@ export function getQuote({ phone }) {
 
 const missingFields = (q, form) => {
   if (!form) return [];
-  const filled = q.fields ?? {};
+  const filled = typeof q.fields === "string" ? JSON.parse(q.fields || "{}") : q.fields ?? {};
   const missing = form.fields.filter((x) => x.required && !filled[x.key]).map((x) => x.key);
   if (!filled.nom) missing.unshift("nom");
+  if (!q.email) missing.push("email");
   return missing;
 };
 

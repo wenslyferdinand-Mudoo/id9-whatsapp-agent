@@ -19,10 +19,11 @@ export const _setHttpFetch = (f) => (httpFetch = f); // pour les tests
 const fetchKapso = (url, options = {}, timeoutMs = KAPSO_TIMEOUT_MS) =>
   httpFetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
 
-// Routage sortant WhatsApp : PHONE_NUMBER_ID (env) est prioritaire et verrouille le numéro
-// métier. Sans configuration explicite, un identifiant n'est appris qu'après vérification
-// auprès de Kapso qu'il correspond au numéro affiché — un webhook reçu sur un autre numéro
-// ne doit jamais détourner les réponses vers le mauvais expéditeur (fenêtre Meta 24 h).
+// Routage sortant WhatsApp : PHONE_NUMBER_ID (env) est la seule configuration de confiance
+// et rend le routage disponible immédiatement. Sans configuration explicite, un identifiant
+// n'est utilisé qu'après validation auprès de Kapso : une valeur settings persistée n'est
+// jamais considérée comme fiable avant confirmation, et un webhook reçu pendant la détection
+// attend le même résultat au lieu de déclencher une validation parallèle.
 export function createPhoneIdRouter({
   envPhoneId = null,
   initial = null,
@@ -32,24 +33,46 @@ export function createPhoneIdRouter({
   logger = console,
 }) {
   const locked = Boolean(envPhoneId);
-  let current = envPhoneId || initial || null;
+  let current = envPhoneId || null;
+  let ready = locked;
+  let detectPromise = null;
   const ignored = new Set();
   let numbersPromise = null;
 
   // La clé settings ne doit jamais contredire la configuration explicite.
   if (locked && initial !== envPhoneId) setSetting("phone_number_id", envPhoneId);
 
-  const listNumbers = () => (numbersPromise ??= fetchPhoneNumbers().catch(() => null));
+  // La liste Kapso n'est mise en cache qu'en cas de succès : un échec doit pouvoir
+  // être retenté par la détection suivante au lieu de rester bloqué à jamais.
+  const listNumbers = () => {
+    numbersPromise ??= fetchPhoneNumbers()
+      .then((list) => {
+        if (!Array.isArray(list) || !list.length) numbersPromise = null;
+        return list;
+      })
+      .catch(() => {
+        numbersPromise = null;
+        return null;
+      });
+    return numbersPromise;
+  };
 
   const isBusinessItem = (item) =>
     JSON.stringify(item).replace(/\D/g, "").includes(displayNumber);
 
-  const businessIds = async () => {
+  const resolveBusinessId = async () => {
     const list = await listNumbers();
-    if (!list) return null;
-    return new Set(
-      list.filter(isBusinessItem).map((item) => item.phone_number_id).filter(Boolean),
-    );
+    if (!list) return { status: "unavailable" };
+    const mine = list.filter(isBusinessItem);
+    const pick = mine.length === 1 ? mine[0] : list.length === 1 ? list[0] : null;
+    return pick?.phone_number_id ? { status: "ok", id: pick.phone_number_id } : { status: "ambiguous" };
+  };
+
+  const adopt = (id) => {
+    current = id;
+    ready = true;
+    setSetting("phone_number_id", id);
+    logger.log("phone_number_id détecté :", id);
   };
 
   const warnIgnored = (id) => {
@@ -58,59 +81,66 @@ export function createPhoneIdRouter({
     logger.warn(`phone_number_id ${id} ignoré : PHONE_NUMBER_ID configuré prime`);
   };
 
+  // Détection partagée : les appels concurrents (boot, webhooks, envois) attendent
+  // le même résultat. En cas d'échec, la promesse est libérée pour permettre un retry.
+  const detect = () => {
+    if (locked) {
+      detectPromise ??= (async () => {
+        const r = await resolveBusinessId();
+        if (r.status === "ok" && r.id !== current)
+          logger.warn(`PHONE_NUMBER_ID (${current}) diffère du numéro métier détecté (${r.id})`);
+        return current;
+      })();
+      return detectPromise;
+    }
+    if (!detectPromise) {
+      detectPromise = (async () => {
+        try {
+          const r = await resolveBusinessId();
+          if (r.status === "ok") {
+            if (current !== r.id) adopt(r.id);
+          } else {
+            ready = false;
+            current = null;
+            logger.warn(
+              r.status === "ambiguous"
+                ? "phone_number_id indéterminé : plusieurs numéros possibles chez Kapso"
+                : "phone_number_id indisponible : détection Kapso impossible",
+            );
+          }
+        } catch (error) {
+          ready = false;
+          current = null;
+          logger.warn("Détection du phone_number_id impossible :", error.message);
+        } finally {
+          if (!ready) detectPromise = null;
+        }
+        return current;
+      })();
+    }
+    return detectPromise;
+  };
+
+  // Attend que le routage soit utilisable ; résout immédiatement si déjà prêt.
+  const whenReady = () => (ready ? Promise.resolve(current) : detect());
+
+  const get = () => (ready ? current : null);
+
   const learn = async (id) => {
-    if (typeof id !== "string" || !id.trim()) return current;
+    if (typeof id !== "string" || !id.trim()) return get();
     const candidate = id.trim();
-    if (candidate === current) return current;
+    if (candidate === current) return get();
     if (locked) {
       warnIgnored(candidate);
-      return current;
+      return get();
     }
-    try {
-      const ids = await businessIds();
-      if (ids?.has(candidate)) {
-        current = candidate;
-        setSetting("phone_number_id", candidate);
-        logger.log("phone_number_id détecté :", candidate);
-      } else {
-        logger.warn(`phone_number_id ${candidate} ignoré : ne correspond pas au numéro professionnel`);
-      }
-    } catch (error) {
-      logger.warn(`phone_number_id ${candidate} non validé :`, error.message);
-    }
-    return current;
+    await whenReady();
+    if (!ready || candidate === current) return get();
+    logger.warn(`phone_number_id ${candidate} ignoré : ne correspond pas au numéro métier (${current})`);
+    return get();
   };
 
-  const detect = async () => {
-    const list = await listNumbers();
-    if (!list) {
-      if (!current) logger.warn("Détection du phone_number_id impossible");
-      return current;
-    }
-    const mine = list.filter(isBusinessItem);
-    const pick = mine.length === 1 ? mine[0] : list.length === 1 ? list[0] : null;
-    if (!pick?.phone_number_id) {
-      logger.warn(
-        "Plusieurs numéros chez Kapso, je l'apprendrai au premier message reçu :",
-        list.map((item) => `${item.name ?? "?"}=${item.phone_number_id}`).join(", "),
-      );
-      return current;
-    }
-    const resolved = pick.phone_number_id;
-    if (locked) {
-      if (current !== resolved)
-        logger.warn(`PHONE_NUMBER_ID (${current}) diffère du numéro métier détecté (${resolved})`);
-      return current;
-    }
-    if (current !== resolved) {
-      current = resolved;
-      setSetting("phone_number_id", resolved);
-      logger.log("phone_number_id détecté :", resolved);
-    }
-    return current;
-  };
-
-  return { learn, detect, get: () => current, locked: () => locked };
+  return { learn, detect, whenReady, get, locked: () => locked };
 }
 
 const phoneRouter = createPhoneIdRouter({
@@ -211,6 +241,10 @@ async function process_(message) {
   if (decision.statusChanged) setContactStatus(phone, decision.status);
 
   if (decision.action === "ignore") return;
+  // Aucun envoi ne doit partir avant que le numéro métier soit validé (détection Kapso
+  // partagée au premier message si PHONE_NUMBER_ID est absent). Sans env, la première
+  // requête attend la détection ; en cas d'échec elle est retentée au message suivant.
+  await phoneRouter.whenReady();
   await markRead(message.id);
 
   if (decision.action === "prompt") {

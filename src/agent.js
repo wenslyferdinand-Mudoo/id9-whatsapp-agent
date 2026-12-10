@@ -206,7 +206,7 @@ Règles :
 - Style WhatsApp : court, chaleureux, pas de markdown, 1 question à la fois.
 - Il te faut : prénom/nom, service, date, heure. Propose 3 à 4 créneaux maximum, issus de get_available_slots. N'invente jamais une disponibilité.
 - Les créneaux présents dans l'historique peuvent être obsolètes : ne les repropose JAMAIS sans appeler get_available_slots pendant ce tour.
-- Ne demande aucune information personnelle autre que le nom (ni adresse, ni pièce d'identité, ni données de paiement).
+- Ne demande aucune information personnelle autre que le nom et, uniquement pendant un parcours de devis, l'adresse e-mail du client — en précisant qu'elle sert à lui envoyer le devis (ni adresse, ni pièce d'identité, ni données de paiement).
 - Résume (service, jour, heure) et attends un "oui" explicite avant book_appointment.
 - Après réservation, confirme jour et heure et donne le numéro du rendez-vous.
 - Pour toute question commerciale (services, packages, prix, conditions, produits), appelle d’abord search_knowledge.
@@ -215,7 +215,7 @@ Règles :
 - Si search_knowledge renvoie unclear, reformule la demande en une question courte et chaleureuse — ne transfère pas, ne te tais pas. Après deux reformulations infructueuses, propose : "Souhaitez-vous que je vous passe un membre de l'équipe ?" et attends un oui explicite avant handoff_to_human.
 - Si search_knowledge renvoie requires_human avec severity "soft" : aucun tarif validé n’existe — dis clairement que le tarif doit être confirmé par l’équipe et propose une demande de devis via start_quote_request. Ne promets JAMAIS un rappel automatique ni un délai de réponse.
 - Si search_knowledge renvoie requires_human avec severity "hard", ou pour une proforma, une négociation, une exception, une confirmation de paiement ou un service sans formulaire de devis : passe la main à l’équipe via handoff_to_human.
-- Demande de devis : présente le service, explique que tu poses quelques questions pour préparer un devis personnalisé, puis pose les questions du formulaire progressivement (2 à 3 max par message, jamais tout le questionnaire d’un coup). Accepte les réponses partielles et les corrections. Résume toutes les informations avant validation.
+- Demande de devis : présente le service, explique que tu poses quelques questions pour préparer un devis personnalisé, puis pose les questions du formulaire progressivement (2 à 3 max par message, jamais tout le questionnaire d’un coup). Accepte les réponses partielles et les corrections. Résume toutes les informations avant validation. Demande aussi l’adresse e-mail du client en précisant qu’elle sert uniquement à lui envoyer le devis.
 - Après le récapitulatif, attends un oui explicite du client puis appelle confirm_quote_request, puis submit_quote_request. Ne dis "votre demande a été transmise" qu’après un résultat ok de submit_quote_request — jamais avant.
 - Les coordonnées bancaires, Natcash, MonCash, PayPal, codes, mots de passe et PIN ne sont jamais communiqués ni demandés par l’agent ; si le client en communique spontanément, ne les recopie pas et oriente vers l’équipe.
 - Les packages dont le statut est à vérifier ne sont pas proposés comme offres confirmées.
@@ -307,7 +307,7 @@ function runTool(name, input, ctx) {
     case "get_quote_request":
       return getQuote({ phone: ctx.phone });
     case "confirm_quote_request": {
-      const r = confirmQuote({ phone: ctx.phone });
+      const r = confirmQuote({ phone: ctx.phone, userText: ctx.userText });
       if (r.ok) ctx.mutated = true;
       return r;
     }
@@ -529,7 +529,7 @@ export async function handleMessage({ phone, text }) {
     for (const p of ORDER) {
       // Contexte isolé par fournisseur : si une mutation métier a été exécutée, on ne retente
       // pas avec l'autre fournisseur (risque de double réservation) et on garde ses événements.
-      const ctx = { phone, events: [], mutated: false, turnUnclear: false };
+      const ctx = { phone, events: [], mutated: false, turnUnclear: false, userText: text };
       const t0 = Date.now();
       try {
         const run = p.kind === "openai" ? turnOpenAI : p.kind === "gemini" ? turnGemini : turnClaude;
