@@ -79,8 +79,15 @@ export const isMuted = (phone) => {
 export const seen = (id) =>
   db.prepare("insert or ignore into seen_messages(wa_id) values (?)").run(id).changes === 0;
 
+// Le contexte conversationnel fourni au LLM expire après 24 h d'inactivité.
+// La ligne history est CONSERVÉE en base (données commerciales intactes) :
+// seul le contenu n'est plus injecté dans les prompts, ce qui empêche la
+// réutilisation d'anciens créneaux/devis devenus obsolètes.
+const HISTORY_TTL_HOURS = 24;
 export const loadHistory = (phone) => {
-  const r = db.prepare("select json from history where phone=?").get(phone);
+  const r = db
+    .prepare("select json from history where phone=? and updated_at > datetime('now', ?)")
+    .get(phone, `-${HISTORY_TTL_HOURS} hours`);
   return r ? JSON.parse(r.json) : [];
 };
 export const saveHistory = (phone, msgs) =>

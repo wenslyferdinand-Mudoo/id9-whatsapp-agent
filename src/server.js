@@ -7,6 +7,7 @@ import { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setCon
 import { resolveConsent } from "./consent.js";
 import { startReminders } from "./reminders.js";
 import { notify, retryPendingNotifications, recoverStaleSending } from "./notify.js";
+import { expirePastAppointments } from "./booking.js";
 import { config as C } from "./config.js";
 
 const { KAPSO_API_KEY, PHONE_NUMBER_ID, WEBHOOK_SECRET, OWNER_PHONE, PORT = 3000 } = process.env;
@@ -293,7 +294,9 @@ export function startServer() {
     startReminders(graph);
     // File de notifications : récupération des envois interrompus + retry périodique.
     recoverStaleSending();
+    expirePastAppointments();
     const timer = setInterval(() => {
+      expirePastAppointments();
       retryPendingNotifications((body) => sendText(OWNER_PHONE, body))
         .catch((e) => console.error("retry notifications :", e.message));
     }, 5 * 60e3);

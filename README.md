@@ -66,6 +66,9 @@ Ordre par défaut : `gemini` → `groq` → `openrouter` → `openai` → `claud
 
 ## Comportements à connaître
 - Passage de relais : le bot se tait 12 h pour ce client (l'équipe répond depuis Kapso / l'app). Le client doit envoyer `ID9`, puis accepter avec `OUI`, pour relancer l'assistant.
+- Historique de conversation : le contexte fourni au LLM expire après 24 h d'inactivité (la donnée reste en base, seule l'injection est coupée) — les anciens créneaux ne peuvent plus être reproposés.
+- Créneaux : une réponse ne peut citer un horaire de rendez-vous que si `get_available_slots` (ou une donnée RDV réelle) a été obtenue pendant ce tour ; sinon le segment est retiré avant envoi.
+- Rendez-vous passés : statut `expired` (les lignes sont conservées ; jamais `completed`).
 - Limite : 2 rendez-vous à venir par numéro ; 20 messages / 10 min par client.
 - Hors fenêtre de 24 h, WhatsApp n'autorise que les templates : l'alerte `OWNER_PHONE` n'arrive que si ton numéro a écrit au bot récemment.
 - Les messages sans numéro (identifiant BSUID) sont ignorés pour l'instant.

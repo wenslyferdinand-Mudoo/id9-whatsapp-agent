@@ -205,6 +205,7 @@ Règles :
 - Si une question générale survient pendant une réservation en cours, réponds-y puis reprends le parcours là où il en était.
 - Style WhatsApp : court, chaleureux, pas de markdown, 1 question à la fois.
 - Il te faut : prénom/nom, service, date, heure. Propose 3 à 4 créneaux maximum, issus de get_available_slots. N'invente jamais une disponibilité.
+- Les créneaux présents dans l'historique peuvent être obsolètes : ne les repropose JAMAIS sans appeler get_available_slots pendant ce tour.
 - Ne demande aucune information personnelle autre que le nom (ni adresse, ni pièce d'identité, ni données de paiement).
 - Résume (service, jour, heure) et attends un "oui" explicite avant book_appointment.
 - Après réservation, confirme jour et heure et donne le numéro du rendez-vous.
@@ -246,23 +247,32 @@ function runTool(name, input, ctx) {
   );
   if (missing.length) return { error: `Arguments obligatoires manquants : ${missing.join(", ")}.` };
   switch (name) {
-    case "get_available_slots":
-      return availableSlots(input.date);
+    case "get_available_slots": {
+      const r = availableSlots(input.date);
+      // Un créneau n'est « vérifié » que si l'outil a réellement renvoyé des disponibilités.
+      if (!r.error && Array.isArray(r.slots) && r.slots.length) ctx.verifiedTemporal = true;
+      return r;
+    }
     case "book_appointment": {
       const r = book({ phone: ctx.phone, name: input.name, serviceId: input.service_id, date: input.date, time: input.time });
       if (r.ok) {
         ctx.events.push({ type: "booking", ...r.rendez_vous, name: input.name });
         ctx.mutated = true;
+        ctx.verifiedTemporal = true; // book() a validé le créneau côté serveur
       }
       return r;
     }
-    case "list_my_appointments":
-      return { rendez_vous: listUpcoming(ctx.phone) };
+    case "list_my_appointments": {
+      const r = { rendez_vous: listUpcoming(ctx.phone) };
+      ctx.verifiedTemporal = true; // données réelles issues de SQLite
+      return r;
+    }
     case "cancel_appointment": {
       const r = cancel({ phone: ctx.phone, id: input.appointment_id });
       if (r.ok) {
         ctx.events.push({ type: "cancel", id: input.appointment_id });
         ctx.mutated = true;
+        ctx.verifiedTemporal = true;
       }
       return r;
     }
@@ -487,6 +497,25 @@ async function turnOpenAI(ctx, history, text, cfg) {
   return "";
 }
 
+// Garde-fou applicatif (indépendant du prompt) : une réponse citant un horaire
+// dans un contexte de rendez-vous n'est recevable que si une donnée temporelle
+// vérifiée a été obtenue pendant ce tour (get_available_slots avec créneaux,
+// book/cancel/list_my_appointments). Sinon les segments concernés sont retirés.
+const SLOT_TIME = /\b\d{1,2}\s*(?:h|:)\s*\d{2}\b/i;
+const SLOT_CONTEXT = /(créneau|disponible|rendez[- ]vous|rdv|réserv|convient|propos|souhait|report|annul)/i;
+const SLOT_FALLBACK = "Je n'ai pas pu vérifier les disponibilités en temps réel. Pourriez-vous me préciser la date qui vous conviendrait ?";
+
+export function guardSlotClaims(reply, ctx) {
+  if (!reply || ctx?.verifiedTemporal) return reply;
+  if (!SLOT_TIME.test(reply) || !SLOT_CONTEXT.test(reply)) return reply;
+  const kept = reply
+    .split("\n")
+    .filter((line) => !(SLOT_TIME.test(line) && SLOT_CONTEXT.test(line)))
+    .join("\n")
+    .trim();
+  return kept || SLOT_FALLBACK;
+}
+
 /** Traite un message client. Retourne { reply, events }. */
 export async function handleMessage({ phone, text }) {
   text = String(text).slice(0, 1000);
@@ -495,39 +524,49 @@ export async function handleMessage({ phone, text }) {
   let lastErr = null;
   let events = [];
   let winner = null; // ctx du fournisseur qui a produit la réponse retenue
+  let winnerProvider = null;
   try {
     for (const p of ORDER) {
       // Contexte isolé par fournisseur : si une mutation métier a été exécutée, on ne retente
       // pas avec l'autre fournisseur (risque de double réservation) et on garde ses événements.
       const ctx = { phone, events: [], mutated: false, turnUnclear: false };
+      const t0 = Date.now();
       try {
         const run = p.kind === "openai" ? turnOpenAI : p.kind === "gemini" ? turnGemini : turnClaude;
         reply = await run(ctx, history, text, p.kind === "openai" ? p : p.model);
+        console.info(`[llm] ${p.id}/${p.model ?? "?"} ${Date.now() - t0}ms -> ${reply ? "ok" : "empty"}`);
         if (reply) {
           events = ctx.events;
           winner = ctx;
+          winnerProvider = p.id;
           break;
         }
         console.warn(`${p.id} : réponse vide`);
         if (ctx.mutated) {
           events = ctx.events;
           winner = ctx;
+          winnerProvider = p.id;
           break;
         }
       } catch (e) {
         lastErr = e;
-        console.error(`${p.id} a échoué (${e.status ?? ""} ${e.message})${p !== ORDER.at(-1) ? " -> secours" : ""}`);
+        console.info(`[llm] ${p.id}/${p.model ?? "?"} ${Date.now() - t0}ms -> error ${e.status ?? e.name ?? "?"}: ${String(e.message).slice(0, 120)}`);
         if (ctx.mutated) {
           events = ctx.events;
           winner = ctx;
+          winnerProvider = p.id;
           break;
         }
       }
     }
+    console.info(`[llm] tour terminé : winner=${winnerProvider ?? "aucun"} providers=${ORDER.map((p) => p.id).join(">")}`);
     if (!reply && lastErr && !events.length) throw lastErr;
     if (!reply) reply = "Désolé, j'ai eu un souci technique. Un membre de l'équipe vous répondra bientôt.";
 
     if (events.some((e) => e.type === "handoff")) mute(phone, C.handoffMuteHours);
+
+    // Garde-fou créneaux : aucune heure de RDV ne part au client sans donnée vérifiée ce tour.
+    reply = guardSlotClaims(reply, winner);
 
     // On ne garde que les tours texte (évite les blocs d'outils orphelins)
     saveHistory(phone, [...history, { role: "user", content: text }, { role: "assistant", content: reply }]);
