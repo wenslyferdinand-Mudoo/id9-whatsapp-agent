@@ -20,14 +20,14 @@ const fake = (script) => {
   return calls;
 };
 
-// 1) réservation complète avec une Â« thought signature Â» qui doit Ãªtre renvoyée telle quelle
+// 1) réservation complète avec une « thought signature » qui doit être renvoyée telle quelle
 let calls = fake([
   fc("get_available_slots", { date }, { thoughtSignature: "SIG123" }),
   fc("book_appointment", { name: "Marie", service_id: "consultation", date, time: "10:00" }),
   txt("C'est réservé !"),
 ]);
 const r = await handleMessage({ phone: "50911111111", text: "Bonjour, un rdv svp" });
-assert.equal(r.reply, "C'est réservé !", "les parties Â« thought Â» sont exclues de la réponse");
+assert.equal(r.reply, "C'est réservé !", "les parties « thought » sont exclues de la réponse");
 assert.equal(r.events[0].type, "booking");
 assert.equal(listUpcoming("50911111111").length, 1);
 assert.equal(calls[1].contents.at(-2).parts[0].thoughtSignature, "SIG123", "signature renvoyée à Gemini");
