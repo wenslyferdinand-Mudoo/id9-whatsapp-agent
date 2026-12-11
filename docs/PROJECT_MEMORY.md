@@ -382,3 +382,38 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 **Statut PR #27 :** À VÉRIFIER — CI source PASS ; validation combinée non exécutée.
 **Statut PR #28 :** À VÉRIFIER — CI push PASS ; revue et intégration dans la branche cible en attente.
 **Statut global :** aucun merge ni déploiement autorisé ou effectué.
+
+
+## 15. Fusion de PR #28 dans integration/consolidation — 11 décembre 2026
+
+### Autorisation et contrôles préalables
+
+- GO explicite de Wensly reçu le 11 décembre 2026 : fusion autorisée uniquement pour PR #28 dans `integration/consolidation`, sans fusion de PR #27 et sans déploiement.
+- Juste avant la fusion, PR #28 était ouverte, non brouillon et `mergeable=true`; `mergeable_state=clean`.
+- HEAD source vérifié : `fix/ci-integration-validation` @ `9537ad4419350f34d4255bbab2bbaff43e7b5e35`.
+- HEAD cible vérifié : `integration/consolidation` @ `3ca2d9700687e06a66e81b9358443bab2b433019`.
+- Deux check-runs GitHub Actions sur le HEAD source étaient terminés avec conclusion SUCCESS (runs #127 et #128). Aucun avis de revue GitHub n'était enregistré.
+- La fusion a été exécutée avec la méthode merge et une protection `expected_head_sha` égale au HEAD source vérifié. GitHub a confirmé : `merged=true`.
+
+### Résultat vérifié
+
+- PR #28 : CLOSED / MERGED.
+- Merge commit : `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- HEAD observé ensuite sur `integration/consolidation) : `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- PR #27 reste OPEN et NON FUSIONNÉE ; aucune action de fusion n'a été exécutée sur PR #27.
+- Aucun déploiement n'a été effectué.
+- GitHub Actions Run #131, ID `48877710283`, événement `push` sur `integration/consolidation`, commit `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`, était `in_progress` au moment de la dernière vérification. Résultat final à confirmer.
+- Aucun run `pull_request` associé à PR #27 n'était encore visible lors de la vérification initiale post-merge. Il faut vérifier son déclenchement et son résultat séparément ; ne pas assimiler le run push #131 à un test du merge result de PR #27.
+- Les métadonnées PR #27 ont temporairement renvoyé `mergeable=false` après le déplacement de la branche cible ; cela ne suffit pas à conclure à un conflit. Recharger les métadonnées et le diff avant toute décision ultérieure.
+
+### Prochaines étapes
+
+1. Suivre le run #131 jusqu'à sa conclusion et examiner les jobs.
+2. Vérifier si le workflow `pull_request` s'est déclenché pour PR #27 sur la nouvelle base ; si absent, analyser une méthode sûre de re-déclenchement sans modifier le code métier.
+3. Recharger HEAD, mergeability, checks et diff de PR #27, puis refaire l'audit complet du merge result.
+4. Demander un GO explicite distinct avant toute fusion de PR #27.
+5. Ne pas fusionner PR #27, ne pas modifier `master), ne pas déployer sans autorisation spécifique.
+
+**Statut PR #28 : TERMINÉE — fusion vérifiée.**
+**Statut PR #27 : À VÉRIFIER — ouverte, non fusionnée ; validation d'intégration après mise à jour de la base en attente.**
+**Statut déploiement : NON EFFECTUÉ.**
