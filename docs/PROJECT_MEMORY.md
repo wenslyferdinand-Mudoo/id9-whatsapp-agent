@@ -290,7 +290,7 @@ Statuts autorisés : **À FAIRE**, **EN COURS**, **BLOQUÉ**, **À VÉRIFIER**, 
 
 ## 12. État non validé à consulter avec Devin
 
-Le document `docs/architecture/2026-12-11-durable-inbox-outbox.md` est une proposition de conception, pas une implémentation. Il décrit l'ACK après commit, inbox/outbox, leases, dead-letter, idempotence métier, relais humain, confirmation de rendez-vous, sauvegarde/restauration et critères d'acceptation.
+Le document `docs/architecture/2026-12-11-durable-inbox-outbox.md` est une proposition de conception, pas une implémentation. Il décrit l'ACK après commit, inbox/outbox, leases, dead-letter, idempotence métier, relais humain, confirmation de rendez-vous, sauvegarde/restauration et critères d'acceptation. Le brief de revue indépendante pour Devin est `docs/architecture/DEVIN_REVIEW_PROMPT_INBOX_OUTBOX.md` ; il demande une analyse factuelle sans modification runtime.
 
 Éléments qui restent non validés :
 - A-003 : demande de relais et notification owner non durables.
