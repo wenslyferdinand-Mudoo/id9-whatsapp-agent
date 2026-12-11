@@ -454,3 +454,35 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 **Run #131 : TERMINÉ — PASS.**
 **PR #27 : À VÉRIFIER — audit statique sans défaut bloquant identifié ; CI du merge result non exécutée.**
 **Statut global : aucune fusion #27, aucun déploiement.**
+
+
+## 17. Recontrôle CI et PR #27 — 11 décembre 2026
+
+### État GitHub revérifié
+
+- PR #27 reste OPEN, non fusionnée et non brouillon ; titre : `fix(quotes): harden no-op updates and duplicate submissions`.
+- HEAD source : `fix/quote-hardening` @ `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
+- HEAD cible : `integration/consolidation` @ `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- GitHub indique `mergeable=true`. Comparaison : `diverged`, 5 commits ahead, 2 behind, merge base `3ca2d9700687e06a66e81b9358443bab2b433019`, 3 fichiers changés (`src/quotes/index.js`, `test/quote.test.js`, `docs/PROJECT_MEMORY.md`).
+- SHA synthétique de merge rapporté par GitHub : `34fc877db0bffaa774a62d7f3ca38beabfd8402c`.
+- Recherche des runs `pull_request` pour le HEAD source et pour le SHA synthétique de merge : aucun run retourné.
+- Le workflow réellement présent sur `integration/consolidation` est bien configuré avec `pull_request.branches: [master, "integration/consolidation"]` et `push.branches: [master, "fix/**", "integration/**"]`. Blob SHA observé : `d229124ca644a9ca1f1364615df17c0c0242d00f`.
+- Les outils GitHub disponibles dans cette session exposent la lecture des runs et le rerun de jobs échoués, mais aucun déclenchement manuel `workflow_dispatch` ou endpoint de relance d'un run réussi. Aucun mécanisme sûr et non mutatif de création d'un événement `pull_request` n'est donc disponible via cette intégration.
+- Aucun run #131 (événement `push` sur `integration/consolidation`) ne doit être assimilé à une CI de merge result PR #27.
+
+### Audit du diff
+
+- Le patch actuel a été relu sur les trois fichiers. Les changements A-05/A-06 et les tests de non-régression correspondent au périmètre annoncé ; aucun défaut bloquant nouveau n'a été identifié par cet audit statique.
+- Aucun avis de revue ni thread inline GitHub n'est enregistré.
+- Limites : aucun test combiné local n'a été exécuté dans cette session ; pas de test multiprocessus, WhatsApp réel ou production.
+
+### Décision et prochaine action
+
+- Ne pas fusionner PR #27 : la preuve CI sur le merge result reste absente.
+- Ne pas pousser de commit vide, mettre à jour la branche source, fermer/réouvrir la PR ou modifier le workflow uniquement pour forcer un événement sans autorisation distincte.
+- Option la moins risquée : exécuter dans un clone local propre une simulation de merge de `fix/quote-hardening` dans `integration/consolidation` sans commit, puis `npm ci` et `npm test`, avec sauvegarde et vérification préalable du working tree. L'environnement local de Devin n'est pas accessible à ChatGPT ; l'exécution doit être faite par Wensly/Windsurf ou un agent local autorisé.
+- Après preuve de validation combinée, refaire le contrôle des refs, checks et diff ; demander un GO distinct avant merge #27.
+
+**Statut PR #27 : À VÉRIFIER — audit statique favorable ; validation CI du merge result absente.**
+**Statut CI branche cible : PASS sur le push #131 uniquement.**
+**Aucun merge #27, aucun déploiement, aucune modification de code applicatif ou de branche source.**
