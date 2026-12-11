@@ -417,3 +417,40 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 **Statut PR #28 : TERMINÉE — fusion vérifiée.**
 **Statut PR #27 : À VÉRIFIER — ouverte, non fusionnée ; validation d'intégration après mise à jour de la base en attente.**
 **Statut déploiement : NON EFFECTUÉ.**
+
+
+## 16. Validation post-fusion #28 et audit d'intégration PR #27 — 11 décembre 2026
+
+### Run #131 — validation de la branche cible
+
+- GitHub Actions Run #131, ID `48877710283`, événement `push`, branche `integration/consolidation`, HEAD `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- Conclusion finale : **SUCCESS**.
+- Job `test` : PASS ; étapes Checkout, Setup Node.js, `npm ci), `npm test) toutes réussies.
+- Lien : https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48877710283
+- Cela valide la suite automatisée sur le commit de la branche cible après fusion #28. Cela ne valide pas à lui seul le merge result de PR #27.
+
+### Audit actualisé PR #27
+
+- PR #27 reste OPEN, NON FUSIONNÉE, non brouillon ; GitHub rapporte `mergeable=true`, `mergeable_state=clean`.
+- HEAD source actuel : `fix/quote-hardening` @ `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
+- HEAD cible actuel : `integration/consolidation` @ `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- Comparaison GitHub `integration/consolidation...fix/quote-hardening` : `status=diverged`, 5 commits ahead, 2 commits behind, merge base `3ca2d9700687e06a66e81b9358443bab2b433019), 3 fichiers changés.
+- Fichiers du diff : `src/quotes/index.js`, `test/quote.test.js`, `docs/PROJECT_MEMORY.md). Le patch examiné correspond aux corrections A-05/A-06 et au test de non-réutilisation d'un ancien devis soumis après annulation d'une demande plus récente.
+- Lecture du code actuel : le chemin `submit_quote_request` dans `src/agent.js` n'émet l'événement `quote_submitted` que si `!r.already) ; un rejeu idempotent n'émet donc pas de nouvel événement de soumission. Le patch métier n'a pas modifié `src/agent.js`.
+- Revue GitHub et threads inline : aucun avis de revue ni thread enregistré.
+- Aucun check-run n'est associé au SHA de merge PR synthétique actuellement retourné par l'API (`34fc877db0bffaa774a62d7f3ca38beabfd8402c`) ; aucune exécution `pull_request` récente pour le HEAD source #27 n'apparaît dans la liste des Actions.
+- Le workflow sur la branche cible contient bien `pull_request.branches: [master, "integration/consolidation"]), mais le seul Run #131 visible est un événement `push` sur la branche cible. Il ne faut pas le présenter comme une validation CI du merge result de PR #27.
+- Audit statique du diff : aucun défaut bloquant nouveau identifié dans les changements A-05/A-06 examinés. Limite : pas d'exécution locale ni de test combiné isolé effectué dans cette session ; le verdict de fusion reste conditionné à une CI PR #27 sur le merge result et à la validation combinée.
+- Aucun changement de code, commit, push, mise à jour de branche, fermeture/réouverture de PR ou fusion #27 effectué pendant cette étape.
+
+### Prochaines étapes et garde-fous
+
+1. Obtenir une exécution CI `pull_request` de PR #27 sur le merge result actuel. Aucun run correspondant n'a été observé après la fusion #28.
+2. Pour déclencher cette exécution, étudier une méthode minimale et sûre. Toute mise à jour de branche source ou opération de fermeture/réouverture pouvant modifier l'état GitHub doit faire l'objet d'une autorisation distincte ; ne pas pousser de commit vide ou modifier la branche automatiquement.
+3. Si CI PR #27 passe, refaire une dernière vérification des refs, checks, diff et mergeability.
+4. Demander un GO explicite distinct avant toute fusion de PR #27.
+5. Ne pas toucher à `master) et ne pas déployer.
+
+**Run #131 : TERMINÉ — PASS.**
+**PR #27 : À VÉRIFIER — audit statique sans défaut bloquant identifié ; CI du merge result non exécutée.**
+**Statut global : aucune fusion #27, aucun déploiement.**
