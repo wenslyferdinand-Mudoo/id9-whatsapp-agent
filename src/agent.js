@@ -206,6 +206,9 @@ function validateToolInput(name, input) {
 function runTool(name, input, ctx) {
   const invalid = validateToolInput(name, input);
   if (invalid) return { error: invalid };
+  if (ctx.mutated && ["book_appointment", "cancel_appointment", "handoff_to_human"].includes(name)) {
+    return { error: "Une seule mutation métier est autorisée par tour." };
+  }
   switch (name) {
     case "get_available_slots":
       return availableSlots(input.date);

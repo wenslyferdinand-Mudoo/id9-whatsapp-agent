@@ -277,4 +277,25 @@ const strictResults = callsTo("groq")[1].body.messages.filter((message) => messa
 assert.equal(strictResults.length, 5);
 for (const message of strictResults) assert.match(message.content, /error/, "chaque argument invalide est refusé côté serveur");
 
-console.log("OK : moteur multi-fournisseurs et validation stricte des outils");
+
+ // 14) Une seule mutation métier est exécutée par tour, même si le fournisseur en demande plusieurs.
+let multiDay = DateTime.now().setZone(C.timezone).plus({ days: 5 });
+while (!C.hours[multiDay.weekday]) multiDay = multiDay.plus({ days: 1 });
+const multiDate = multiDay.toISODate();
+reset(geminiFail(429), {
+  groq: [
+    okToolCalls([
+      { id: "book-one", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ name: "Client test", service_id: "consultation", date: multiDate, time: "10:00" }) } },
+      { id: "book-two", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ name: "Client test", service_id: "consultation", date: multiDate, time: "11:00" }) } },
+    ]),
+    okText("Une seule réservation traitée"),
+  ],
+});
+r = await say("50900000003");
+assert.equal(r.events.filter((event) => event.type === "booking").length, 1, "un seul événement de réservation est émis");
+assert.equal(listUpcoming("50900000003").length, 1, "une seule réservation est créée dans SQLite");
+const multiResults = callsTo("groq")[1].body.messages.filter((message) => message.role === "tool");
+assert.equal(multiResults.length, 2);
+assert.match(multiResults.find((message) => message.tool_call_id === "book-two").content, /Une seule mutation métier/);
+
+console.log("OK : moteur multi-fournisseurs, validation stricte et mutation unique");
