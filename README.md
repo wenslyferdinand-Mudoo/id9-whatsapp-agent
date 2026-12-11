@@ -4,7 +4,7 @@ Un client écrit sur WhatsApp, l'IA (Gemini gratuit ou Claude) propose des crén
 Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les prix, devis et plaintes.
 
 ## Fonctionnement
-- `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur)
+- `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur) ; `/health` = liveness, `/ready` = disponibilité SQLite
 - `src/consent.js` : activation volontaire avec `ID9`, acceptation `OUI`, refus/arrêt `NON` ou `STOP` ; les contacts inactifs ne reçoivent aucune réponse automatique
 - `src/agent.js` : Gemini (palier gratuit) ou Claude + 5 outils (créneaux, réserver, lister, annuler, passer la main). Le numéro du client vient du serveur, jamais du modèle.
 - `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)
@@ -14,9 +14,10 @@ Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les
 - `.agents/skills/` : skills Kapso installés (`integrate`, `automate`, `observe`, `calling`) — à relire avant usage
 
 ## Mise en route
-1. `npm install`, puis `cp .env.example .env` et remplis `KAPSO_API_KEY`, `WEBHOOK_SECRET` (inventé) et `GEMINI_API_KEY`
-   (gratuite : aistudio.google.com/api-keys → Create API key). Pour utiliser Claude à la place : `ANTHROPIC_API_KEY`
-   (payant, console.anthropic.com) et laisse `GEMINI_API_KEY` vide.
+1. `npm install`, puis `cp .env.example .env` et remplis `KAPSO_API_KEY`, `WEBHOOK_SECRET` (inventé) et au moins une clé IA :
+   `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY` ou `ANTHROPIC_API_KEY`.
+   Gemini est le principal par défaut s'il est configuré ; pour choisir Groq, OpenRouter ou OpenAI comme principal,
+   définis aussi `LLM_PROVIDER=groq`, `LLM_PROVIDER=openrouter` ou `LLM_PROVIDER=openai`.
    - Clé Kapso : tableau de bord → API keys.
    - `PHONE_NUMBER_ID` est optionnel : l'agent le détecte via Kapso au démarrage, ou à défaut au premier message reçu.
      Pour le voir quand même : `kapso whatsapp numbers list` (CLI Kapso) ou `curl -s https://api.kapso.ai/platform/v1/whatsapp/phone_numbers -H "X-API-Key: TA_CLE"`.

@@ -9,6 +9,7 @@ process.env.ANTHROPIC_API_KEY = "test-claude-key";
 const assert = (await import("node:assert/strict")).default;
 const { handleMessage, _setGemini, _setClient, _setChatFetch } = await import("../src/agent.js");
 const { isMuted } = await import("../src/db.js");
+const { listUpcoming } = await import("../src/booking.js");
 const { DateTime } = await import("luxon");
 const { config: C } = await import("../src/config.js");
 
@@ -251,4 +252,55 @@ const validBook = reqFollowUp.find((m) => m.tool_call_id === "bk3");
 assert.match(validBook.content, /"ok":true/, "book_appointment valide exécuté");
 assert.match(validBook.content, /rendez_vous/, "réservation retournée au modèle");
 
-console.log("OK : moteur multi-fournisseurs (ordre, erreurs, tool_calls, mutated)");
+
+// 13) Validation serveur stricte : champs supplémentaires et valeurs hors limites ne mutent jamais l'état.
+let strictDay = DateTime.now().setZone(C.timezone).plus({ days: 4 });
+while (!C.hours[strictDay.weekday]) strictDay = strictDay.plus({ days: 1 });
+const strictDate = strictDay.toISODate();
+reset(geminiFail(429), {
+  groq: [
+    okToolCalls([
+      { id: "extra-book", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ name: "Client test", service_id: "consultation", date: strictDate, time: "10:00", phone: "50900000099" }) } },
+      { id: "long-name", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ name: "N".repeat(101), service_id: "consultation", date: strictDate, time: "11:00" }) } },
+      { id: "bad-id", type: "function", function: { name: "cancel_appointment", arguments: JSON.stringify({ appointment_id: -1 }) } },
+      { id: "extra-handoff", type: "function", function: { name: "handoff_to_human", arguments: JSON.stringify({ reason: "devis", phone: "50900000099" }) } },
+      { id: "bad-date", type: "function", function: { name: "get_available_slots", arguments: JSON.stringify({ date: "2026-1-2" }) } },
+    ]),
+    okText("Arguments refusés"),
+  ],
+});
+r = await say("strict-validation");
+assert.equal(r.reply, "Arguments refusés");
+assert.equal(r.events.filter((event) => event.type === "booking").length, 0, "aucune réservation avec un champ inattendu ou nom hors limite");
+assert.equal(r.events.filter((event) => event.type === "handoff").length, 0, "aucun relais avec un champ inattendu");
+assert.ok(!isMuted("strict-validation"), "aucun mute déclenché par un relais invalide");
+const strictResults = callsTo("groq")[1].body.messages.filter((message) => message.role === "tool");
+assert.equal(strictResults.length, 5);
+for (const message of strictResults) assert.match(message.content, /error/, "chaque argument invalide est refusé côté serveur");
+
+
+ // 14) Une seule mutation métier est exécutée par tour, même si le fournisseur en demande plusieurs.
+let multiDay = DateTime.now().setZone(C.timezone).plus({ days: 5 });
+while (!C.hours[multiDay.weekday]) multiDay = multiDay.plus({ days: 1 });
+const multiDate = multiDay.toISODate();
+reset(geminiFail(429), {
+  groq: [
+    okToolCalls([
+      { id: "book-one", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ name: "Client test", service_id: "consultation", date: multiDate, time: "10:00" }) } },
+      { id: "book-two", type: "function", function: { name: "book_appointment", arguments: JSON.stringify({ name: "Client test", service_id: "consultation", date: multiDate, time: "11:00" }) } },
+    ]),
+    okText("Une seule réservation traitée"),
+  ],
+});
+r = await say("50900000003");
+assert.equal(r.events.filter((event) => event.type === "booking").length, 1, "un seul événement de réservation est émis");
+assert.equal(listUpcoming("50900000003").length, 1, "une seule réservation est créée dans SQLite");
+const schemaTools = callsTo("groq")[1].body.tools;
+const bookingSchema = schemaTools.find((tool) => tool.function.name === "book_appointment").function.parameters;
+assert.ok(new RegExp(bookingSchema.properties.time.pattern).test("10:00"), "le schéma fournisseur accepte une heure HH:mm");
+assert.ok(!new RegExp(bookingSchema.properties.time.pattern).test("10-00"), "le schéma fournisseur rejette une heure mal formée");
+const multiResults = callsTo("groq")[1].body.messages.filter((message) => message.role === "tool");
+assert.equal(multiResults.length, 2);
+assert.match(multiResults.find((message) => message.tool_call_id === "book-two").content, /Une seule mutation métier/);
+
+console.log("OK : moteur multi-fournisseurs, validation stricte et mutation unique");

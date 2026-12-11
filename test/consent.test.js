@@ -23,13 +23,13 @@ assert.equal(decide("active", "Je voudrais un devis").action, "continue");
 assert.equal(decide("active", "STOP").status, "declined");
 assert.equal(decide("active", "NON").action, "declined");
 
-assert.equal(getContactStatus("50911111111"), "inactive");
-setContactStatus("50911111111", "active");
-setContactStatus("50922222222", "declined");
-assert.equal(getContactStatus("50911111111"), "active");
-assert.equal(getContactStatus("50922222222"), "declined");
-assert.equal(getContactStatus("50933333333"), "inactive");
-assert.throws(() => setContactStatus("50911111111", "unknown"), /invalide/);
+assert.equal(getContactStatus("50900000001"), "inactive");
+setContactStatus("50900000001", "active");
+setContactStatus("50900000002", "declined");
+assert.equal(getContactStatus("50900000001"), "active");
+assert.equal(getContactStatus("50900000002"), "declined");
+assert.equal(getContactStatus("50900000003"), "inactive");
+assert.throws(() => setContactStatus("50900000001", "unknown"), /invalide/);
 console.log("OK : consentement explicite, refus, réactivation et persistance");
 
 // Intégration webhook → process_ réel : le consentement ne doit jamais contourner
@@ -96,7 +96,7 @@ async function testHandoffMuteConsent() {
   const drain = async () => { await Promise.all(jobs.splice(0)); };
   const textsTo = (phone, since) => sent.slice(since).filter((b) => b.type === "text" && b.to === phone);
 
-  const phone = "50988888888";
+  const phone = "50900000004";
   try {
     const say = async (id, text) => {
       const before = sent.length;
@@ -131,6 +131,31 @@ async function testHandoffMuteConsent() {
     // Après activation, l'assistant répond de nouveau.
     mark = await say("hm-5", "Bonjour");
     assert.ok(textsTo(phone, mark).some((b) => b.text.body === "Reponse bot ID9"), "l'assistant répond après OUI");
+
+    // Une image sans transcription reçoit une réponse contrôlée, sans appel IA.
+    const image = waMessage("hm-image", "", phone);
+    image.message.type = "image";
+    delete image.message.text;
+    mark = sent.length;
+    const imageResponse = await postWebhook(server, image);
+    assert.equal(imageResponse.status, 200);
+    await drain();
+    assert.ok(textsTo(phone, mark).some((b) => /message texte/.test(b.text.body)));
+
+    // Un STOP prononcé est appliqué à partir de la transcription audio Kapso.
+    const audio = waMessage("hm-audio-stop", "", phone);
+    audio.message.type = "audio";
+    audio.message.kapso.transcript = { text: "STOP" };
+    mark = sent.length;
+    const audioResponse = await postWebhook(server, audio);
+    assert.equal(audioResponse.status, 200);
+    await drain();
+    assert.equal(getContactStatus(phone), "declined", "STOP vocal désactive le consentement");
+    assert.ok(textsTo(phone, mark).some((b) => /ne vous répondra plus/.test(b.text.body)));
+
+    // Réactivation explicite avant le scénario de relais suivant.
+    await say("hm-reactivate-id9", "ID9");
+    await say("hm-reactivate-yes", "OUI");
 
     // Nouveau relais + STOP : declined, silence préservé.
     mute(phone, 12);

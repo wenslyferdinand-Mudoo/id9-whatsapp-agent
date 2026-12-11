@@ -3,10 +3,11 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { handleMessage } from "./agent.js";
-import { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setContactStatus } from "./db.js";
+import db, { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setContactStatus } from "./db.js";
 import { resolveConsent } from "./consent.js";
 import { startReminders } from "./reminders.js";
 import { config as C } from "./config.js";
+import { createRateLimiter } from "./rate-limit.js";
 
 const { KAPSO_API_KEY, PHONE_NUMBER_ID, WEBHOOK_SECRET, OWNER_PHONE, PORT = 3000 } = process.env;
 
@@ -82,15 +83,7 @@ async function notifyOwner(phone, events) {
   }
 }
 
-const hits = new Map();
-function rate(phone) {
-  const { max, windowMinutes } = C.rateLimit;
-  const since = Date.now() - windowMinutes * 60e3;
-  const list = (hits.get(phone) ?? []).filter((timestamp) => timestamp > since);
-  list.push(Date.now());
-  hits.set(phone, list);
-  return list.length <= max ? "ok" : list.length === max + 1 ? "warn" : "drop";
-}
+const rate = createRateLimiter(C.rateLimit);
 
 const queues = new Map();
 const enqueue = (phone, job) => {
@@ -176,18 +169,30 @@ export function extractPhone(payload) {
 export function kapsoToInternal(payload) {
   const message = payload?.message;
   if (!message || typeof message !== "object") return null;
-  if (message.kapso?.direction === "outbound") return null;
-  if (message.type !== "text" || typeof message.text?.body !== "string" || !message.text.body.trim()) return null;
+  if (message.kapso?.direction === "outbound" || message.type === "reaction") return null;
   if (typeof message.id !== "string" || !message.id.trim()) return null;
 
+  // Les transcriptions vocales Kapso et les réponses interactives sont du texte fiable à traiter
+  // par le même parcours consentement/agent. Le média brut n'est jamais transmis au LLM.
+  const transcript = message.type === "audio" ? message.kapso?.transcript?.text : null;
+  const interactiveText = message.button?.text
+    ?? message.interactive?.button_reply?.title
+    ?? message.interactive?.list_reply?.title
+    ?? message.interactive?.nfm_reply?.body;
+  const body = message.type === "text" ? message.text?.body
+    : typeof transcript === "string" ? transcript
+    : typeof interactiveText === "string" ? interactiveText
+    : "";
+
+  if (message.type === "text" && (typeof body !== "string" || !body.trim())) return null;
   const phone = extractPhone(payload);
   if (typeof phone !== "string" || !phone.trim()) return null;
 
   return {
     id: message.id,
     from: phone,
-    type: "text",
-    text: { body: message.text.body },
+    type: body.trim() ? "text" : message.type,
+    text: { body: typeof body === "string" ? body : "" },
   };
 }
 
@@ -215,7 +220,17 @@ export function createApp(deps = {}) {
     verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); },
   }));
 
+  // Liveness reste indépendante de SQLite ; readiness vérifie uniquement que la base répond.
   app.get("/health", (_req, res) => res.send("ok"));
+  const readyCheck = deps.readyCheck ?? (() => db.prepare("select 1").get());
+  app.get("/ready", (_req, res) => {
+    try {
+      readyCheck();
+      return res.send("ready");
+    } catch {
+      return res.sendStatus(503);
+    }
+  });
 
   app.post("/webhook", (req, res) => {
     const signature = req.get("X-Webhook-Signature") ?? "";
@@ -260,8 +275,9 @@ function validateEnvironment() {
   for (const [key, value] of Object.entries({ KAPSO_API_KEY, WEBHOOK_SECRET })) {
     if (!value) throw new Error(`Variable manquante : ${key} (voir .env.example)`);
   }
-  if (!process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY)
-    throw new Error("Il faut GEMINI_API_KEY (palier gratuit) ou ANTHROPIC_API_KEY (voir .env.example)");
+  const aiKeyNames = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"];
+  if (!aiKeyNames.some((key) => process.env[key]))
+    throw new Error("Il faut au moins une clé IA configurée (Gemini, Groq, OpenRouter, OpenAI ou Claude ; voir .env.example)");
 }
 
 export function startServer() {

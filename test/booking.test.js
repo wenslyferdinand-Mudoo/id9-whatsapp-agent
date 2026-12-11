@@ -36,7 +36,7 @@ assert.equal(listUpcoming("50900000001").length, 0);
 const startR = DateTime.utc().plus({ hours: 10 });
 const insR = db.prepare("insert into appointments(phone,name,service,start_utc,end_utc,created_at) values (?,?,?,?,?,?)");
 const created = DateTime.utc().minus({ days: 2 }).toSQL({ includeOffset: false });
-const rowR = insR.run("50999999999", "Rappel", "consultation", startR.toISO(), startR.plus({ minutes: 30 }).toISO(), created);
+const rowR = insR.run("50900000004", "Rappel", "consultation", startR.toISO(), startR.plus({ minutes: 30 }).toISO(), created);
 const idR = Number(rowR.lastInsertRowid);
 assert.ok(dueReminders().some((x) => x.id === idR), "RDV éligible au rappel");
 assert.equal(markReminderFailed(idR, "template refusé"), 1);
@@ -47,7 +47,7 @@ assert.ok(!dueReminders().some((x) => x.id === idR), "abandonné après 3 échec
 assert.equal(markReminderFailed(idR, "encore"), 0, "le compteur est borné à 3");
 
 const startR2 = DateTime.utc().plus({ hours: 11 });
-const rowR2 = insR.run("50988888888", "Envoyé", "shooting", startR2.toISO(), startR2.plus({ minutes: 30 }).toISO(), created);
+const rowR2 = insR.run("50900000005", "Envoyé", "shooting", startR2.toISO(), startR2.plus({ minutes: 30 }).toISO(), created);
 const idR2 = Number(rowR2.lastInsertRowid);
 markReminded(idR2);
 assert.ok(!dueReminders().some((x) => x.id === idR2), "un rappel envoyé n'est jamais reproposé");
@@ -57,10 +57,10 @@ assert.equal(markReminderFailed(idR2, "trop tard"), 0, "un rappel envoyé ne peu
 
 // consentement : seuls les contacts actifs reçoivent un rappel automatique.
 const reminderCases = [
-  ["50970000001", "active"],
-  ["50970000002", "inactive"],
-  ["50970000003", "awaiting_consent"],
-  ["50970000004", "declined"],
+  ["50900000006", "active"],
+  ["50900000007", "inactive"],
+  ["50900000008", "awaiting_consent"],
+  ["50900000009", "declined"],
 ];
 const reminderIds = [];
 for (const [phone, status] of reminderCases) {
@@ -74,7 +74,7 @@ const reminderResult = await sendDueReminders(async (payload) => {
   reminderSends.push(payload.to);
   return true;
 }, { templateName: "test_template" });
-assert.deepEqual(reminderSends, ["50970000001"], "seul le contact active reçoit le rappel");
+assert.deepEqual(reminderSends, ["50900000006"], "seul le contact active reçoit le rappel");
 assert.deepEqual(reminderResult, { sent: 1, skipped: 3, failed: 0 });
 for (const item of reminderIds) {
   const row = db.prepare("select reminder_sent, reminder_attempts from appointments where id=?").get(item.id);

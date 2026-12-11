@@ -20,6 +20,16 @@ function signBody(body, secret = SECRET) {
   return crypto.createHmac("sha256", secret).update(body).digest("hex");
 }
 
+async function getPath(server, path) {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ hostname: "127.0.0.1", port: server.address().port, path }, (res) => {
+      res.resume();
+      res.on("end", () => resolve(res.statusCode));
+    });
+    req.on("error", reject);
+  });
+}
+
 async function postWebhook(server, payload, headers = {}, rawBody = JSON.stringify(payload)) {
   const body = rawBody;
   const options = {
@@ -53,10 +63,10 @@ function makeMessage(id, text = "Bonjour", overrides = {}) {
       type: "text",
       kapso: { direction: "inbound" },
       text: { body: text },
-      from: "50912345678",
+      from: "50900000001",
       ...overrides,
     },
-    conversation: { phone_number: "50912345678" },
+    conversation: { phone_number: "50900000001" },
   };
 }
 
@@ -73,7 +83,7 @@ async function testKapsoConversion() {
   const converted = kapsoToInternal(valid);
   assert.deepEqual(converted, {
     id: "msg1",
-    from: "50912345678",
+    from: "50900000001",
     type: "text",
     text: { body: "Bonjour" },
   });
@@ -83,7 +93,16 @@ async function testKapsoConversion() {
   })), null, "Les messages sortants sont ignorés");
 
   assert.equal(kapsoToInternal(makeMessage("reaction1", "", { type: "reaction" })), null);
-  assert.equal(kapsoToInternal(makeMessage("image1", "", { type: "image" })), null);
+  assert.deepEqual(kapsoToInternal(makeMessage("image1", "", { type: "image" })), {
+    id: "image1", from: "50900000001", type: "image", text: { body: "" },
+  }, "un média sans transcription reste identifiable pour la réponse contrôlée");
+  const audio = makeMessage("audio1", "", { type: "audio" });
+  audio.message.kapso.transcript = { text: "STOP" };
+  assert.deepEqual(kapsoToInternal(audio), {
+    id: "audio1", from: "50900000001", type: "text", text: { body: "STOP" },
+  }, "la transcription audio Kapso devient du texte pour le consentement");
+  const interactive = makeMessage("button1", "", { type: "button", button: { text: "OUI" } });
+  assert.equal(kapsoToInternal(interactive).text.body, "OUI", "la réponse interactive textuelle est reconnue");
   assert.equal(kapsoToInternal(makeMessage("", "Sans identifiant")), null);
   assert.equal(kapsoToInternal({
     message: { id: "no-phone", type: "text", text: { body: "Test" } },
@@ -91,16 +110,16 @@ async function testKapsoConversion() {
   }), null);
 
   const priority = makeMessage("priority");
-  priority.message.from = "50911111111";
-  priority.conversation.phone_number = "50922222222";
-  assert.equal(extractPhone(priority), "50922222222");
-  assert.equal(kapsoToInternal(priority).from, "50922222222");
+  priority.message.from = "50900000002";
+  priority.conversation.phone_number = "50900000003";
+  assert.equal(extractPhone(priority), "50900000003");
+  assert.equal(kapsoToInternal(priority).from, "50900000003");
 
-  // numéro formaté (« +509 31 63 4848 ») : normalisé en chiffres pour une identité stable
+  // numéro formaté (« +509 00 00 0001 ») : normalisé en chiffres pour une identité stable
   const formatted = makeMessage("formatted");
-  formatted.conversation.phone_number = "+509 31 63 4848";
-  assert.equal(extractPhone(formatted), "50931634848");
-  assert.equal(kapsoToInternal(formatted).from, "50931634848");
+  formatted.conversation.phone_number = "+509 00 00 0001";
+  assert.equal(extractPhone(formatted), "50900000001");
+  assert.equal(kapsoToInternal(formatted).from, "50900000001");
   assert.equal(extractPhone({ conversation: {}, message: { from: "abc" } }), null, "sans chiffres -> ignoré");
   assert.equal(extractPhone({ conversation: {}, message: { from: "abc123xyz" } }), null, "identifiant alphanumérique contenant des chiffres -> ignoré");
   assert.equal(kapsoToInternal({
@@ -157,6 +176,20 @@ async function testWebhookHTTP() {
   const drainJobs = async () => {
     await Promise.all(jobs.splice(0));
   };
+  assert.equal(await getPath(server, "/health"), 200, "liveness reste disponible");
+  assert.equal(await getPath(server, "/ready"), 200, "readiness confirme SQLite disponible");
+
+  const unavailableApp = createApp({ WEBHOOK_SECRET: SECRET, readyCheck: () => { throw new Error("synthetic database failure"); } });
+  const unavailableServer = http.createServer(unavailableApp);
+  await new Promise((resolve, reject) => {
+    unavailableServer.once("error", reject);
+    unavailableServer.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    assert.equal(await getPath(unavailableServer, "/ready"), 503, "readiness signale une base indisponible");
+  } finally {
+    await new Promise((resolve) => unavailableServer.close(resolve));
+  }
 
   try {
     const validPayload = makeMessage("http-1");
@@ -302,7 +335,7 @@ async function testKapsoTimeout() {
   }));
   try {
     const t0 = Date.now();
-    const res = await graph({ to: "50900000000", type: "text", text: { body: "test" } }, 50);
+    const res = await graph({ to: "50900000005", type: "text", text: { body: "test" } }, 50);
     assert.equal(res, false, "graph() retourne false au lieu de rester bloqué");
     assert.ok(aborted, "le signal de timeout a réellement avorté la requête");
     assert.ok(Date.now() - t0 < 900, "l'échec arrive bien au bout du timeout, pas du garde-fou");
@@ -313,7 +346,7 @@ async function testKapsoTimeout() {
   // Comportement nominal préservé : réponse OK -> true
   _setHttpFetch(async () => ({ ok: true, status: 200, text: async () => "{}" }));
   try {
-    assert.equal(await graph({ to: "50900000000", type: "text", text: { body: "test" } }), true);
+    assert.equal(await graph({ to: "50900000005", type: "text", text: { body: "test" } }), true);
   } finally {
     _setHttpFetch(fetch);
   }
