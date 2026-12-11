@@ -18,7 +18,7 @@ export function createRateLimiter({ max, windowMinutes, now = Date.now, maxTrack
     const current = now();
     const since = current - windowMinutes * 60e3;
     calls += 1;
-    if (calls % sweepEvery === 0 || hits.size >= maxTracked) prune(since);
+    if (calls % sweepEvery === 0) prune(since);
 
     const previous = hits.get(phone);
     if (!previous && hits.size >= maxTracked) return "drop";
