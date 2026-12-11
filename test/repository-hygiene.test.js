@@ -18,4 +18,7 @@ assert.doesNotMatch(report, /\brendez-vous\s+#1\b/i, "le rapport ne doit plus ex
 const env = readFileSync(".env.example", "utf8");
 assert.match(env, /webhook Kapso/i);
 assert.doesNotMatch(env, /webhook meta/i);
+const readme = readFileSync("README.md", "utf8");
+assert.match(readme, /GROQ_API_KEY/);
+assert.match(readme, /LLM_PROVIDER=groq/);
 console.log("OK : hygiène documentaire, encodage et anonymisation");

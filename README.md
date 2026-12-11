@@ -14,9 +14,10 @@ Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les
 - `.agents/skills/` : skills Kapso installés (`integrate`, `automate`, `observe`, `calling`) — à relire avant usage
 
 ## Mise en route
-1. `npm install`, puis `cp .env.example .env` et remplis `KAPSO_API_KEY`, `WEBHOOK_SECRET` (inventé) et `GEMINI_API_KEY`
-   (gratuite : aistudio.google.com/api-keys → Create API key). Pour utiliser Claude à la place : `ANTHROPIC_API_KEY`
-   (payant, console.anthropic.com) et laisse `GEMINI_API_KEY` vide.
+1. `npm install`, puis `cp .env.example .env` et remplis `KAPSO_API_KEY`, `WEBHOOK_SECRET` (inventé) et au moins une clé IA :
+   `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY` ou `ANTHROPIC_API_KEY`.
+   Gemini est le principal par défaut s'il est configuré ; pour choisir Groq, OpenRouter ou OpenAI comme principal,
+   définis aussi `LLM_PROVIDER=groq`, `LLM_PROVIDER=openrouter` ou `LLM_PROVIDER=openai`.
    - Clé Kapso : tableau de bord → API keys.
    - `PHONE_NUMBER_ID` est optionnel : l'agent le détecte via Kapso au démarrage, ou à défaut au premier message reçu.
      Pour le voir quand même : `kapso whatsapp numbers list` (CLI Kapso) ou `curl -s https://api.kapso.ai/platform/v1/whatsapp/phone_numbers -H "X-API-Key: TA_CLE"`.
