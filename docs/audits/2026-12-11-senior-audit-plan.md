@@ -50,6 +50,7 @@
 | A-028 | Moyenne | VÉRIFIÉ — `src/reminders.js:56-83` | Les cycles de rappels pouvaient se chevaucher dans une instance. | Corrigé par un verrou single-flight local et test concurrent. |
 | A-029 | Élevée | VÉRIFIÉ — `src/agent.js:57-108,176-203` | Les schémas et validations serveur n'imposaient pas de types/formats stricts ni le rejet des propriétés supplémentaires. | Corrigé : validation serveur stricte ; tests d'arguments malformés. |
 | A-030 | Élevée | VÉRIFIÉ — `src/agent.js:205-240` | Plusieurs mutations métier d'une même réponse LLM pouvaient être exécutées. | Corrigé : une mutation par tour ; test de deux réservations simultanées. |
+| A-031 | Moyenne | VÉRIFIÉ — run CI #48722644071 | Une assertion d'un run intermédiaire a affiché une valeur de téléphone préexistante du fixture master ; le log historique reste accessible même si le fixture final est synthétique. | À CONFIRMER : nature publique/personnelle du numéro et éventuelle demande de suppression du log auprès de GitHub. |
 
 ## 3. Hypothèses H1–H13
 
@@ -128,17 +129,20 @@
 ### CI observée
 
 - Baseline master : [run #50](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48686226781), SUCCESS sur `4af9702`.
-- Branche PR #25 : [run #48722330198](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48722330198), SUCCESS sur `196a656664f7650a0cab9f428432b0412def3977`.
+- Branche PR #25 : [run PR #48722747911](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48722747911) et [run push #48722743008](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48722743008), SUCCESS sur `51a0314b48510e0d9d69b68d55a77a8994b905df`.
 - Runner : Node.js 22.23.5, npm 10.9.9 ; `npm ci` a installé 76 paquets et indiqué 0 vulnérabilité sur 77 paquets audités.
-- `npm test` exécute 14 fichiers de test ; toutes les étapes du job CI observé sont PASS.
+- `npm test` exécute 14 fichiers de test ; toutes les étapes du job CI final sont PASS.
+- Le HEAD final de la branche au moment de cette mise à jour est `51a0314b48510e0d9d69b68d55a77a8994b905df`.
 - L'exécution locale n'a pas été réalisée ; la preuve d'exécution est GitHub Actions.
 
 ### Échecs CI intermédiaires corrigés
 
 - Run #48721905504 : assertion de test trop stricte sur le message d'erreur de validation d'un motif vide.
 - Run #48722067545 : le test d'hygiène a révélé deux séquences mojibakées restantes dans `test/gemini.test.js`.
-- Run #48722263635 : le test de démarrage a révélé une référence `PROVIDERS` non définie dans `src/server.js`.
-- Corrections publiées ensuite ; run #48722330198 PASS. Aucun échec n'a été masqué.
+- Run #48722263635 : le test de démarrage a révélé une référence `PROVIDERS` non définie dans `src/server.js` ; corrigée dans `04f3fbbc`.
+- Runs #48722644071/#48722698359 : une fixture de normalisation attendait une valeur synthétique alors que l'entrée conservait l'ancien numéro d'agence du test master ; fixture remplacée par une valeur synthétique dans `51a0314b`.
+- Corrections publiées ensuite ; runs #48722743008 et #48722747911 PASS. Aucun échec n'a été masqué.
+- Le log intermédiaire #48722644071 a affiché la valeur de téléphone préexistante du fixture master dans le détail d'une assertion. Le code de test final n'utilise plus cette valeur ; le log historique de l'exécution reste conservé par GitHub Actions. La nature publique ou personnelle du numéro doit être confirmée par Wensly.
 
 ## 9. Statut final des constats
 
@@ -156,6 +160,7 @@
 - La confirmation de réservation/annulation demeure principalement une instruction au LLM ; la barrière serveur explicite n'est pas implémentée.
 - Aucun test réel Kapso/WhatsApp, aucun statut de livraison, aucun test Docker/hébergement/restauration ou Windows.
 - Le numéro configuré dans `src/config.js` est déclaré comme numéro de l'agence ; sa nature personnelle ou publique doit être confirmée par Wensly.
+- Les tests du HEAD final utilisent uniquement des numéros synthétiques de forme `509000000xx`. Les logs d'un run intermédiaire ne sont pas réécrits par la correction du dépôt.
 - Le résultat « 0 vulnérabilité » est celui affiché par `npm ci` dans ce run ; ce n'est pas un audit de sécurité exhaustif ni une garantie future.
 
 ## 11. Recommandation
