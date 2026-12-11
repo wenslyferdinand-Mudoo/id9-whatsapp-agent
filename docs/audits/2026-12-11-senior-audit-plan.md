@@ -40,12 +40,13 @@
 | A-019 | Moyenne | VÉRIFIÉ — `package.json`, `package-lock.json`, workflow | Node déclaré >=20.6 mais better-sqlite3 verrouillé annonce Node >=22 ; CI ne teste que Node 22. | DÉCISION sur le niveau Node supporté ou dépendance compatible ; ne pas modifier le lock sans exécution. |
 | A-020 | Faible | VÉRIFIÉ — `src/server.js:218-220` | `/health` répond toujours 200 sans vérifier la base ou la capacité de traitement. | Distinguer liveness/readiness dans une évolution séparée. |
 | A-021 | Moyenne | VÉRIFIÉ — `src/server.js:25-46,243-245` | `phone_number_id` reçu est appris avant validation du message et sans vérification d'association au numéro d'agence. | BLOQUÉ jusqu'à validation du payload et du routage multi-numéro Kapso. |
-| A-022 | Faible | VÉRIFIÉ — `.github/workflows/test.yml` | Actions référencées par tags majeurs, pas par SHA immuable ; permissions de workflow limitées à lecture. | Risque de chaîne d'approvisionnement à arbitrer ; aucune modification urgente sans politique de pinning. |
+| A-022 | Faible | VÉRIFIÉ — `.github/workflows/test.yml:16-21` | Actions initialement référencées par tags majeurs, pas par SHA immuable. | Corrigé : actions checkout/setup-node épinglées par SHA sur des versions v5 exécutées avec Node 24 ; permissions lecture conservées. |
 | A-023 | Moyenne | VÉRIFIÉ — `src/booking.js:57-75` | Limite de deux RDV contrôlée par lecture puis insertion, sans transaction englobante ; la sérialisation n'est que par instance/processus. | Test de concurrence et stratégie multi-instance à définir. |
 | A-024 | Moyenne | VÉRIFIÉ — `src/server.js:95-100,241-249` | Files par numéro uniquement en mémoire et aucune limite globale de jobs/numéros en attente ; les messages pré-consentement entrent aussi dans la file. | BLOQUÉ avec A-010 ; limiter sans perdre les messages exige une file durable. |
 | A-025 | À confirmer | VÉRIFIÉ — logs CI #48722330198 | `npm ci` a affiché « found 0 vulnerabilities » pour 77 paquets ; aucun job `npm audit`/SBOM dédié ni scan indépendant n'est configuré. | Conserver le résultat observé, prévoir un audit explicite périodique. |
 
 | A-026 | Moyenne | VÉRIFIÉ — `src/server.js:264-270`, `.env.example` | Le démarrage n'acceptait que Gemini/Claude alors que `LLM_PROVIDER` documente aussi Groq/OpenRouter/OpenAI. | Corrigé : toute clé IA supportée suffit ; test de démarrage Groq seul. |
+| A-032 | Faible | VÉRIFIÉ — CI #48723177393 | Le test d'hygiène a échoué sur une expression régulière mal échappée après l'ajout du contrôle de pinning des actions. | Corrigé dans `198045b1` ; CI finale PASS. |
 | A-027 | À confirmer | VÉRIFIÉ — `src/config.js:10` | Un numéro de l'agence est codé en dur dans la configuration publique. Le fait qu'il soit personnel/privé n'est pas établi. | Décision : confirmer qu'il s'agit d'un numéro public d'entreprise ou le déplacer en variable d'environnement. |
 | A-028 | Moyenne | VÉRIFIÉ — `src/reminders.js:56-83` | Les cycles de rappels pouvaient se chevaucher dans une instance. | Corrigé par un verrou single-flight local et test concurrent. |
 | A-029 | Élevée | VÉRIFIÉ — `src/agent.js:57-108,176-203` | Les schémas et validations serveur n'imposaient pas de types/formats stricts ni le rejet des propriétés supplémentaires. | Corrigé : validation serveur stricte ; tests d'arguments malformés. |
@@ -124,15 +125,17 @@
 | A-015 | Schémas stricts, rejet des propriétés inconnues, types/longueurs/date/heure/ID validés côté serveur. | `3856cb5e`, `3c400b84`, `b2ca335e` | `test/providers.test.js` |
 | A-016 | Une seule mutation métier autorisée par tour LLM. | `42b4ce5f`, `361028db` | `test/providers.test.js` |
 | A-017/A-028 | Verrou single-flight contre le chevauchement des ticks de rappels dans une instance. | `8d2cb3de`, `614c219c` | `test/reminder-single-flight.test.js` |
+| A-020 | Ajout de `/ready` avec test de succès SQLite et d'indisponibilité ; `/health` reste liveness. | `97cd78d8`, `198045b1` | `test/server.test.js` |
+| A-022 | Actions GitHub épinglées par SHA sur v5/Node24. | `97cd78d8`, `198045b1`, `651d7ae9` | `test/repository-hygiene.test.js` |
 | A-026 | Validation de démarrage accepte toute clé fournisseur prise en charge. | `ae031619`, `04f3fbbc` | `test/provider-config.test.js` |
 
 ### CI observée
 
 - Baseline master : [run #50](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48686226781), SUCCESS sur `4af9702`.
-- Branche PR #25 : [run PR #48722747911](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48722747911) et [run push #48722743008](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48722743008), SUCCESS sur `51a0314b48510e0d9d69b68d55a77a8994b905df`.
+- Branche PR #25 : [run PR #48723342816](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723342816) et [run push #48723336416](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723336416), SUCCESS sur `651d7ae95cc98f1ffc02592256dd007e2253d31d`.
 - Runner : Node.js 22.23.5, npm 10.9.9 ; `npm ci` a installé 76 paquets et indiqué 0 vulnérabilité sur 77 paquets audités.
 - `npm test` exécute 14 fichiers de test ; toutes les étapes du job CI final sont PASS.
-- Le HEAD final de la branche au moment de cette mise à jour est `51a0314b48510e0d9d69b68d55a77a8994b905df`.
+- Le HEAD du code applicatif validé est `651d7ae95cc98f1ffc02592256dd007e2253d31d` ; un commit documentaire de clôture suit cette validation.
 - L'exécution locale n'a pas été réalisée ; la preuve d'exécution est GitHub Actions.
 
 ### Échecs CI intermédiaires corrigés
@@ -141,12 +144,13 @@
 - Run #48722067545 : le test d'hygiène a révélé deux séquences mojibakées restantes dans `test/gemini.test.js`.
 - Run #48722263635 : le test de démarrage a révélé une référence `PROVIDERS` non définie dans `src/server.js` ; corrigée dans `04f3fbbc`.
 - Runs #48722644071/#48722698359 : une fixture de normalisation attendait une valeur synthétique alors que l'entrée conservait l'ancien numéro d'agence du test master ; fixture remplacée par une valeur synthétique dans `51a0314b`.
-- Corrections publiées ensuite ; runs #48722743008 et #48722747911 PASS. Aucun échec n'a été masqué.
+- Run #48723177393 : `SyntaxError: Invalid regular expression flags` dans le nouveau test de pinning ; motif corrigé dans `198045b1`.
+- Corrections publiées ensuite ; runs #48723336416 et #48723342816 PASS. Aucun échec n'a été masqué.
 - Le log intermédiaire #48722644071 a affiché la valeur de téléphone préexistante du fixture master dans le détail d'une assertion. Le code de test final n'utilise plus cette valeur ; le log historique de l'exécution reste conservé par GitHub Actions. La nature publique ou personnelle du numéro doit être confirmée par Wensly.
 
 ## 9. Statut final des constats
 
-- **TERMINÉ sur cette branche** : A-001 (fichier courant seulement), A-002, A-005, A-008, A-009, A-013, A-015 (validation d'arguments), A-016 (mutation unique), A-017/A-028, A-026.
+- **TERMINÉ sur cette branche** : A-001 (fichier courant seulement), A-002, A-005, A-008, A-009, A-013, A-015 (validation d'arguments), A-016 (mutation unique), A-017/A-028, A-020, A-022, A-026.
 - **BLOQUÉ** : A-003, A-006, A-010, A-011, A-012, A-014, A-021, A-024. Ils exigent une architecture durable inbox/outbox, des preuves Kapso ou une validation du routage ; un retry mémoire serait dangereux.
 - **DÉCISION** : A-004/A-018 (rétention et effacement), A-007 (BSUID), A-019 (Node >=20.6 vs better-sqlite3 >=22), A-027 (nature publique/privée du numéro de configuration), confirmation serveur des réservations/annulations et réécriture historique Git.
 - **À VÉRIFIER** : A-020 (/health readiness), A-022 (pinning des actions), A-023 (concurrence hors instance unique), A-025 (audit CVE indépendant).
