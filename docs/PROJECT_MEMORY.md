@@ -1,7 +1,7 @@
 # ID9 WhatsApp Agent — mémoire centrale du projet
 
 > Document vivant de continuité stratégique et technique.  
-> Dernière mise à jour : 10 décembre 2026  
+> Dernière mise à jour : 11 décembre 2026  
 > Dépôt : `wenslyferdinand-Mudoo/id9-whatsapp-agent`  
 > Branche de cette mémoire : `docs/project-memory` (créée depuis `master`)  
 > Référence applicative observée pendant cette mise à jour : `master` @ `84bce4feb43c07eb589e4b974c8800832b4cf80b`
@@ -285,9 +285,52 @@ Statuts autorisés : **À FAIRE**, **EN COURS**, **BLOQUÉ**, **À VÉRIFIER**, 
 | Date | Mise à jour | Preuve / source |
 |---|---|---|
 | 2026-12-10 | Création de la mémoire centrale ; inventaire master, PR #10/#19, issues #11–#22, décisions Kapso et rapports de session consignés. | Dépôt GitHub consulté ; README, package.json, config, PR et issues ; conversations du projet |
+| 2026-12-11 | ID9-PR27-FIX-01 publié sur fix/quote-hardening : commits 1af8991 et b358528, HEAD b358528e7a769041e244aa06c874adae98fb006a ; PR #27 ouverte vers integration/consolidation (base 3ca2d9700687e06a66e81b9358443bab2b433019). CI GitHub Actions Run #125 : SUCCESS, npm ci et npm test réussis sur le HEAD source. Aucun merge ni déploiement. | Rapport ID9-PR27-CI-AUDIT-02 ; Actions run #125 (48843404662) ; métadonnées PR #27 |
+| 2026-12-11 | ID9-PR27-INTEGRATION-01 : Devin a confirmé les SHA distants attendus et Node v22.23.5 / npm 10.9.9, mais a arrêté avant création du worktree car le working tree local était sale (M test/quote.test.js, M docs/PROJECT_MEMORY.md). Wensly a autorisé une restauration limitée à ces deux fichiers après vérification de leur diff ; cette restauration n'est pas encore exécutée. Les tests d'intégration combinés restent NON EXÉCUTÉS. | Rapport d'arrêt Devin ID9-PR27-INTEGRATION-01 ; autorisation explicite du 11 décembre 2026 |
 
 **Limite d'automatisation :** cette procédure est un engagement de travail pour les sessions auxquelles l'assistant participe. Elle ne garantit pas une synchronisation automatique des conversations auxquelles il n'a pas accès. Une automatisation GitHub supplémentaire nécessiterait une conception et une autorisation séparées.
 
 ## 12. Prochaine action recommandée
 
 Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configuration du bloc Webhook, examiner les champs et définir le contrat HTTP sécurisé avant de saisir une URL, un secret ou d'activer le workflow.
+
+## 13. État courant — intégration PR #27 (11 décembre 2026)
+
+### PR et références Git
+
+- PR #27 : fix(quotes): harden no-op updates and duplicate submissions.
+- Source : fix/quote-hardening @ b358528e7a769041e244aa06c874adae98fb006a.
+- Cible : integration/consolidation @ 3ca2d9700687e06a66e81b9358443bab2b433019.
+- PR rapportée ouverte et mergeable lors du dernier audit ; aucun merge effectué.
+- CI source : GitHub Actions Run #125, ID 48843404662, événement push, commit source b358528e7a769041e244aa06c874adae98fb006a, conclusion SUCCESS. Le job a exécuté npm ci et npm test.
+- Le workflow actuel déclenche les PR vers master, pas vers integration/consolidation. Aucun événement CI pull_request n'a donc été exécuté pour la PR #27 avec cette configuration. Aucune modification CI n'est autorisée ou effectuée.
+
+### Arrêt de la validation combinée
+
+- Tâche : ID9-PR27-INTEGRATION-01.
+- Devin a vérifié origin/fix/quote-hardening = b358528e7a769041e244aa06c874adae98fb006a et origin/integration/consolidation = 3ca2d9700687e06a66e81b9358443bab2b433019.
+- Environnement rapporté : Node v22.23.5, npm 10.9.9.
+- Le processus s'est arrêté conformément à la règle de sécurité, car le working tree local contenait deux modifications non commitées : test/quote.test.js et docs/PROJECT_MEMORY.md.
+- Selon le rapport Devin, ces changements locaux sont des versions redondantes des corrections déjà publiées dans les commits 1af8991 et b358528, mais leur diff doit être revérifié avant toute restauration.
+- Autorisation donnée par Wensly : vérifier le diff des deux fichiers, puis exécuter uniquement git restore -- test/quote.test.js docs/PROJECT_MEMORY.md, vérifier git status --short, et ne toucher à aucun autre fichier.
+- Cette autorisation locale n'est pas une preuve d'exécution. Ne pas prétendre que le working tree est propre tant que Devin n'a pas fourni le résultat des commandes et le statut Git.
+
+### Prochaine séquence autorisée
+
+1. Vérifier le diff local exact des deux fichiers ciblés.
+2. Confirmer qu'il ne contient que les versions obsolètes déjà présentes sur la branche distante.
+3. Restaurer uniquement ces deux chemins avec git restore -- test/quote.test.js docs/PROJECT_MEMORY.md.
+4. Confirmer le working tree propre avec git status --short.
+5. Créer un worktree temporaire indépendant pour simuler la fusion locale de origin/fix/quote-hardening dans origin/integration/consolidation, sans commit.
+6. Arrêter sur tout conflit ; ne pas résoudre automatiquement.
+7. Exécuter npm ci, npm test, les tests ciblés devis, les vérifications syntaxiques, git diff --check et les tests de migrations SQLite sur une base temporaire.
+8. Rapporter les SHA exacts, les résultats PASS/FAIL/BLOCKED et supprimer uniquement le worktree temporaire créé pour ce test, sans perte de travail utilisateur.
+
+### Garde-fous
+
+- Aucun commit, push, merge distant, modification de workflow CI, changement de configuration sensible ou déploiement autorisé par cette séquence.
+- Ne pas modifier les branches master ou integration/consolidation.
+- La réussite CI de la branche source ne remplace pas la validation combinée de la PR.
+- Aucune preuve de test d'intégration combiné n'est disponible à ce stade.
+
+**Statut de PR #27 :** À VÉRIFIER — CI source verte ; intégration combinée bloquée par le working tree local sale, nettoyage autorisé mais non encore exécuté ; merge et déploiement non autorisés.
