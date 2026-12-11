@@ -91,6 +91,7 @@ export function updateQuote({ phone, fields }) {
   const form = FORMS[q.service];
   const allowed = new Set([...knownFieldKeys(q.service), "nom", "email"]);
   const current = JSON.parse(q.fields || "{}");
+  const fieldsBefore = JSON.stringify(current); // current est muté en place pour « nom »
   const patch = {};
   let email = q.email;
   const rejected = [];
@@ -106,11 +107,19 @@ export function updateQuote({ phone, fields }) {
       email = e || null;
     } else if (k === "nom") {
       if (clean) current.nom = clean;
-    } else {
+    } else if (clean !== "") {
+      // Une valeur vide après sanitization ne porte aucune information : ignorée,
+      // elle ne doit ni créer de champ ni invalider une confirmation.
       patch[k] = clean;
     }
   }
   const merged = { ...current, ...patch };
+
+  // Patch sans effet réel (rien d'accepté ou valeurs identiques) : aucune écriture,
+  // fields_version et confirmed_version sont préservés.
+  if (email === q.email && JSON.stringify(merged) === fieldsBefore) {
+    return { ok: true, unchanged: true, status: q.status, fields_version: q.fields_version, rejected, quote: publicQuote(get(phone)) };
+  }
 
   const version = q.fields_version + 1;
   const complete = isComplete({ fields: merged, email });
@@ -140,9 +149,11 @@ export function confirmQuote({ phone, userText }) {
 export function submitQuote({ phone }) {
   const q = get(phone);
   if (!q) {
-    // Aucun brouillon actif : un submit rejoué sur une demande déjà transmise est idempotent.
+    // Aucun brouillon actif : un submit rejoué sur une demande déjà transmise est idempotent,
+    // y compris après les transitions équipe (quote_in_progress, quote_sent).
+    // 'cancelled' et les brouillons jamais soumis restent exclus volontairement.
     const already = db
-      .prepare("select * from quote_requests where phone=? and status='submitted' order by id desc limit 1")
+      .prepare("select * from quote_requests where phone=? and status in ('submitted','quote_in_progress','quote_sent') order by id desc limit 1")
       .get(phone);
     if (already) {
       return { ok: true, already: true, quote: publicQuote({ ...already, fields: JSON.parse(already.fields || "{}") }) };

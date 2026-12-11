@@ -337,4 +337,91 @@ const P = (n) => `7000000000${n}`;
   assert.equal(byAgent.ok, undefined, "l'agent ne fait pas les transitions équipe");
 }
 
+// ---------- 13. A-05 : patch vide ou sans effet -> aucune invalidation ----------
+{
+  const phone = P("13");
+  startQuote({ phone, serviceId: "web" });
+  updateQuote({ phone, fields: { nom: "Client Stable", email: "stable@test.ht", objectif: "vendre" } });
+  saveHistory(phone, [{ role: "user", content: "oui" }]);
+  assert.equal(confirmQuote({ phone }).ok, true);
+  const id = listQuotes({}).find((q) => q.phone === phone).id;
+  const before = getQuoteById(id);
+  const v0 = before.fields_version;
+
+  // fields:{} -> no-op complet
+  let r = updateQuote({ phone, fields: {} });
+  assert.equal(r.ok, true);
+  assert.equal(r.unchanged, true);
+  assert.equal(r.fields_version, v0, "fields_version préservée");
+  let row = getQuoteById(id);
+  assert.equal(row.confirmed_version, before.confirmed_version, "confirmation préservée");
+  assert.equal(row.updated_at, before.updated_at, "updated_at inchangé");
+
+  // patch uniquement rejeté par sanitization -> no-op
+  r = updateQuote({ phone, fields: { references: "mon RIB est 1234567890", identite: { nested: 1 } } });
+  assert.equal(r.unchanged, true);
+  assert.equal(r.fields_version, v0);
+  assert.equal(r.rejected.length, 2, "les deux valeurs rejetées sont signalées");
+
+  // valeur vide après sanitization -> ignorée, no-op
+  r = updateQuote({ phone, fields: { references: "   " } });
+  assert.equal(r.unchanged, true);
+  assert.equal(r.fields_version, v0);
+
+  // valeurs identiques à l'existant -> no-op
+  r = updateQuote({ phone, fields: { objectif: "vendre" } });
+  assert.equal(r.unchanged, true, "même valeur = pas de modification");
+  assert.equal(r.fields_version, v0);
+
+  // véritable modification -> version incrémentée + confirmation invalidée
+  r = updateQuote({ phone, fields: { objectif: "vendre en ligne" } });
+  assert.equal(r.unchanged, undefined);
+  assert.equal(r.fields_version, v0 + 1);
+  row = getQuoteById(id);
+  assert.equal(row.confirmed_version, null, "confirmation invalidée par une vraie modification");
+}
+
+// ---------- 14. A-06 : idempotence submit sur statuts post-soumission ----------
+{
+  const phone = P("14");
+  startQuote({ phone, serviceId: "web" });
+  updateQuote({ phone, fields: { nom: "Client I", email: "i@test.ht" } });
+  saveHistory(phone, [{ role: "user", content: "oui" }]);
+  confirmQuote({ phone });
+  const s1 = submitQuote({ phone });
+  assert.equal(s1.ok, true);
+  const id = s1.quote.id;
+
+  // double soumission immédiate (appels sérialisés, better-sqlite3 synchrone)
+  const s2 = submitQuote({ phone });
+  assert.equal(s2.ok, true);
+  assert.equal(s2.already, true);
+  assert.equal(s2.summary, undefined, "pas de summary -> aucun event quote_submitted côté agent");
+
+  // après transition équipe quote_in_progress
+  assert.equal(setQuoteStatus(id, "quote_in_progress", "equipe").ok, true);
+  const s3 = submitQuote({ phone });
+  assert.equal(s3.ok, true);
+  assert.equal(s3.already, true, "idempotent après quote_in_progress");
+  assert.equal(getQuoteById(id).status, "quote_in_progress", "aucune régression de statut");
+
+  // après transition équipe quote_sent
+  assert.equal(setQuoteStatus(id, "quote_sent", "equipe").ok, true);
+  const s4 = submitQuote({ phone });
+  assert.equal(s4.already, true, "idempotent après quote_sent");
+  assert.equal(getQuoteById(id).status, "quote_sent");
+
+  // aucun nouveau devis créé pour ce téléphone
+  assert.equal(listQuotes({}).filter((q) => q.phone === phone).length, 1, "une seule ligne quote_requests");
+
+  // devis annulé jamais soumis : pas d'idempotence -> erreur métier conservée
+  const phone2 = P("14b");
+  startQuote({ phone: phone2, serviceId: "web" });
+  updateQuote({ phone: phone2, fields: { nom: "Client C", email: "c@test.ht" } });
+  assert.equal(cancelQuote({ phone: phone2 }).ok, true);
+  const sc = submitQuote({ phone2 });
+  assert.equal(sc.ok, undefined, "un devis annulé jamais soumis n'est pas idempotent");
+  assert.match(sc.error, /aucune demande/i);
+}
+
 console.log("OK : demandes de devis, confirmations versionnées, notifications fiables, unclear/streak, non-régression");
