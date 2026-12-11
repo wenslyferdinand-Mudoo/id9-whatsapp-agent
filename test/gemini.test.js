@@ -26,10 +26,10 @@ let calls = fake([
   fc("book_appointment", { name: "Marie", service_id: "consultation", date, time: "10:00" }),
   txt("C'est réservé !"),
 ]);
-const r = await handleMessage({ phone: "50911111111", text: "Bonjour, un rdv svp" });
+const r = await handleMessage({ phone: "50900000001", text: "Bonjour, un rdv svp" });
 assert.equal(r.reply, "C'est réservé !", "les parties « thought » sont exclues de la réponse");
 assert.equal(r.events[0].type, "booking");
-assert.equal(listUpcoming("50911111111").length, 1);
+assert.equal(listUpcoming("50900000001").length, 1);
 assert.equal(calls[1].contents.at(-2).parts[0].thoughtSignature, "SIG123", "signature renvoyée à Gemini");
 const fr = calls[1].contents.at(-1).parts[0].functionResponse;
 assert.equal(fr.name, "get_available_slots");
@@ -44,13 +44,13 @@ assert.match(calls[0].systemInstruction.parts[0].text, new RegExp(date));
 
 // 3) passage de relais
 calls = fake([fc("handoff_to_human", { reason: "devis" }), txt("L'équipe vous répond.")]);
-const h = await handleMessage({ phone: "50922222222", text: "Combien coûte un logo ?" });
+const h = await handleMessage({ phone: "50900000002", text: "Combien coûte un logo ?" });
 assert.equal(h.events[0].type, "handoff");
-assert.ok(isMuted("50922222222"));
+assert.ok(isMuted("50900000002"));
 
 // 4) réponse vide / bloquée : repli propre
 calls = fake([{ candidates: [], promptFeedback: { blockReason: "SAFETY" } }]);
-const b = await handleMessage({ phone: "50933333333", text: "..." });
+const b = await handleMessage({ phone: "50900000003", text: "..." });
 assert.match(b.reply, /souci technique/);
 
 // 5) timeout HTTP : une requête Gemini bloquée échoue sans retry multiplicateur

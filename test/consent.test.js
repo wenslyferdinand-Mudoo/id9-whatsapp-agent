@@ -23,13 +23,13 @@ assert.equal(decide("active", "Je voudrais un devis").action, "continue");
 assert.equal(decide("active", "STOP").status, "declined");
 assert.equal(decide("active", "NON").action, "declined");
 
-assert.equal(getContactStatus("50911111111"), "inactive");
-setContactStatus("50911111111", "active");
-setContactStatus("50922222222", "declined");
-assert.equal(getContactStatus("50911111111"), "active");
-assert.equal(getContactStatus("50922222222"), "declined");
-assert.equal(getContactStatus("50933333333"), "inactive");
-assert.throws(() => setContactStatus("50911111111", "unknown"), /invalide/);
+assert.equal(getContactStatus("50900000001"), "inactive");
+setContactStatus("50900000001", "active");
+setContactStatus("50900000002", "declined");
+assert.equal(getContactStatus("50900000001"), "active");
+assert.equal(getContactStatus("50900000002"), "declined");
+assert.equal(getContactStatus("50900000003"), "inactive");
+assert.throws(() => setContactStatus("50900000001", "unknown"), /invalide/);
 console.log("OK : consentement explicite, refus, réactivation et persistance");
 
 // Intégration webhook → process_ réel : le consentement ne doit jamais contourner
@@ -96,7 +96,7 @@ async function testHandoffMuteConsent() {
   const drain = async () => { await Promise.all(jobs.splice(0)); };
   const textsTo = (phone, since) => sent.slice(since).filter((b) => b.type === "text" && b.to === phone);
 
-  const phone = "50988888888";
+  const phone = "50900000004";
   try {
     const say = async (id, text) => {
       const before = sent.length;
