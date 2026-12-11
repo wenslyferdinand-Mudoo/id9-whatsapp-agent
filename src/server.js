@@ -265,7 +265,8 @@ function validateEnvironment() {
   for (const [key, value] of Object.entries({ KAPSO_API_KEY, WEBHOOK_SECRET })) {
     if (!value) throw new Error(`Variable manquante : ${key} (voir .env.example)`);
   }
-  if (!PROVIDERS.some((provider) => process.env[provider.keyEnv]))
+  const aiKeyNames = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"];
+  if (!aiKeyNames.some((key) => process.env[key]))
     throw new Error("Il faut au moins une clé IA configurée (Gemini, Groq, OpenRouter, OpenAI ou Claude ; voir .env.example)");
 }
 
