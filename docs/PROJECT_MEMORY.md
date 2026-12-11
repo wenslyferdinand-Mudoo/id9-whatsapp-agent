@@ -288,6 +288,35 @@ Statuts autorisés : **À FAIRE**, **EN COURS**, **BLOQUÉ**, **À VÉRIFIER**, 
 
 **Limite d'automatisation :** cette procédure est un engagement de travail pour les sessions auxquelles l'assistant participe. Elle ne garantit pas une synchronisation automatique des conversations auxquelles il n'a pas accès. Une automatisation GitHub supplémentaire nécessiterait une conception et une autorisation séparées.
 
-## 12. Prochaine action recommandée
+## 12. État non validé à consulter avec Devin
 
-Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configuration du bloc Webhook, examiner les champs et définir le contrat HTTP sécurisé avant de saisir une URL, un secret ou d'activer le workflow.
+Le document `docs/architecture/2026-12-11-durable-inbox-outbox.md` est une proposition de conception, pas une implémentation. Il décrit l'ACK après commit, inbox/outbox, leases, dead-letter, idempotence métier, relais humain, confirmation de rendez-vous, sauvegarde/restauration et critères d'acceptation.
+
+Éléments qui restent non validés :
+- A-003 : demande de relais et notification owner non durables.
+- A-004/A-018 : STOP/EFFACER/rétention non définis ; aucune purge ne doit être codée avant décision.
+- A-006 : arrêt SIGTERM/SIGINT, sauvegarde SQLite, Docker/hébergement et restauration non démontrés.
+- A-007 : BSUID et payloads Kapso réels non validés.
+- A-010/A-014/A-024/A-033 : ACK avant persistance, déduplication durable, files mémoire et batch invalide sans dead-letter ; architecture proposée mais non implémentée.
+- A-011 : outbox et retry sortant absents ; idempotence d'envoi Kapso/Meta non vérifiée.
+- A-012/A-021 : routage multi-numéro et allowlist phone_number_id non validés avec payloads réels.
+- A-015 : confirmation serveur des réservations/annulations non implémentée.
+- A-019 : divergence Node >=20.6 et better-sqlite3 13.2.0 (Node >=22 selon lock) ; décision requise.
+- A-023 : concurrence de réservation multi-instance non validée ; conserver la contrainte mono-instance.
+- A-025 : SBOM/audit CVE périodique indépendant absent ; « 0 vulnérabilité » de npm ci ne vaut pas audit exhaustif.
+- A-027 : nature publique/privée du numéro dans src/config.js à confirmer.
+- A-031 : valeur de téléphone affichée dans le log CI historique #48722644071 à qualifier ; le log n'a pas été supprimé.
+- A-034 : timestamp signé et fenêtre anti-rejeu Kapso non validés.
+- Aucun test réel WhatsApp/Kapso, aucun statut de livraison, aucune validation Docker/Windows, aucune restauration SQLite, aucune recette Node 20.
+
+Décisions de Wensly requises : politique STOP/EFFACER/rétention, durée de silence et reprise du relais humain, template owner hors fenêtre de 24 h, protocole de confirmation rendez-vous, Node minimum, hébergement et backups, nature du numéro de configuration, log historique et éventuelle réécriture Git. Ne pas fusionner, déployer, modifier Kapso/Meta, effacer des données ou réécrire l'historique sans GO explicite.
+
+### Journal des mises à jour
+
+| Date | Mise à jour | Preuve / source |
+|---|---|---|
+| 2026-12-11 | Revue de l'audit senior et rédaction d'une proposition Inbox/Outbox durable. Aucun changement runtime ; éléments non validés consignés pour revue avec Devin. | `docs/architecture/2026-12-11-durable-inbox-outbox.md` ; PR #25 et CI finale SUCCESS |
+
+## 13. Prochaine action recommandée
+
+Faire relire la conception Inbox/Outbox avec Devin, recueillir les décisions métier listées ci-dessus, puis découper les corrections runtime en PR séparées avec migrations rétrocompatibles, tests de crash/reprise, tests d'idempotence et recette Kapso réelle. La PR #25 reste indépendante et non fusionnée.
