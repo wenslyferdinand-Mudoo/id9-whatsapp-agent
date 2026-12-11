@@ -105,11 +105,11 @@ async function testKapsoConversion() {
   assert.equal(extractPhone(priority), "50900000003");
   assert.equal(kapsoToInternal(priority).from, "50900000003");
 
-  // numéro formaté (« +509 31 63 4848 ») : normalisé en chiffres pour une identité stable
+  // numéro formaté (« +509 00 00 0001 ») : normalisé en chiffres pour une identité stable
   const formatted = makeMessage("formatted");
-  formatted.conversation.phone_number = "+509 31 63 4848";
-  assert.equal(extractPhone(formatted), "50900000004");
-  assert.equal(kapsoToInternal(formatted).from, "50900000004");
+  formatted.conversation.phone_number = "+509 00 00 0001";
+  assert.equal(extractPhone(formatted), "50900000001");
+  assert.equal(kapsoToInternal(formatted).from, "50900000001");
   assert.equal(extractPhone({ conversation: {}, message: { from: "abc" } }), null, "sans chiffres -> ignoré");
   assert.equal(extractPhone({ conversation: {}, message: { from: "abc123xyz" } }), null, "identifiant alphanumérique contenant des chiffres -> ignoré");
   assert.equal(kapsoToInternal({
