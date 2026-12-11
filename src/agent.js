@@ -179,7 +179,8 @@ function validateToolInput(name, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "Les arguments doivent être un objet JSON.";
   const extra = Object.keys(input).filter((key) => !allowed.includes(key));
   if (extra.length) return `Arguments inattendus : ${extra.join(", ")}.`;
-  const missing = allowed.filter((key) => input[key] === undefined || input[key] === null);
+  const missing = allowed.filter((key) => input[key] === undefined || input[key] === null
+    || (typeof input[key] === "string" && !input[key].trim()));
   if (missing.length) return `Arguments obligatoires manquants : ${missing.join(", ")}.`;
 
   switch (name) {
