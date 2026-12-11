@@ -1,14 +1,16 @@
 # Agent WhatsApp de prise de rendez-vous — ID9 Agency (via Kapso)
 
-Un client écrit sur WhatsApp, l'IA (Gemini gratuit ou Claude) propose des créneaux réels, attend un « oui », puis réserve.
-Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les prix, devis et plaintes.
+Un client écrit sur WhatsApp après avoir activé volontairement l'assistant. L'IA répond aux questions commerciales à partir du catalogue validé (ID9, Focus Photographie, Focus Topup) et gère les rendez-vous.
 
 ## Fonctionnement
 - `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur)
 - `src/consent.js` : activation volontaire avec `ID9`, acceptation `OUI`, refus/arrêt `NON` ou `STOP` ; les contacts inactifs ne reçoivent aucune réponse automatique
-- `src/agent.js` : Gemini (palier gratuit) ou Claude + 5 outils (créneaux, réserver, lister, annuler, passer la main). Le numéro du client vient du serveur, jamais du modèle.
+- `src/agent.js` : Gemini (palier gratuit) ou Claude + 12 outils (créneaux, réserver, lister, annuler, recherche commerciale, 6 outils de devis, passer la main). Le numéro du client vient du serveur, jamais du modèle.
 - `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)
 - `src/reminders.js` : rappels J-1 par template (optionnel)
+- `src/knowledge/` : catalogue commercial en lecture seule, recherche déterministe et trois domaines indépendants ; seules les entrées validées sont exposées.
+- `src/quotes/` + `src/notify.js` : demandes de devis par service (formulaires progressifs, confirmation versionnée, file de notifications avec retry). Voir `docs/quotes.md` et `scripts/quotes.js`.
+- `docs/knowledge-base.md` : guide de mise à jour, sécurité des paiements et points à confirmer.
 - `src/config.js` : **à adapter** — horaires, services, durée, fuseau (par défaut Port-au-Prince). Le bloc `about` (fondateur, année, devise, activité) alimente le prompt : l'agent répond directement aux questions institutionnelles sans transfert.
 - `test/` : `npm test` (créneaux, boucle de l'agent avec faux Claude, relais, rappels)
 - `.agents/skills/` : skills Kapso installés (`integrate`, `automate`, `observe`, `calling`) — à relire avant usage
@@ -64,6 +66,9 @@ Ordre par défaut : `gemini` → `groq` → `openrouter` → `openai` → `claud
 
 ## Comportements à connaître
 - Passage de relais : le bot se tait 12 h pour ce client (l'équipe répond depuis Kapso / l'app). Le client doit envoyer `ID9`, puis accepter avec `OUI`, pour relancer l'assistant.
+- Historique de conversation : le contexte fourni au LLM expire après 24 h d'inactivité (la donnée reste en base, seule l'injection est coupée) — les anciens créneaux ne peuvent plus être reproposés.
+- Créneaux : une réponse ne peut citer un horaire de rendez-vous que si `get_available_slots` (ou une donnée RDV réelle) a été obtenue pendant ce tour ; sinon le segment est retiré avant envoi.
+- Rendez-vous passés : statut `expired` (les lignes sont conservées ; jamais `completed`).
 - Limite : 2 rendez-vous à venir par numéro ; 20 messages / 10 min par client.
 - Hors fenêtre de 24 h, WhatsApp n'autorise que les templates : l'alerte `OWNER_PHONE` n'arrive que si ton numéro a écrit au bot récemment.
 - Les messages sans numéro (identifiant BSUID) sont ignorés pour l'instant.

@@ -82,6 +82,18 @@ export function cancel({ phone, id }) {
   return r.changes ? { ok: true } : { error: "Rendez-vous introuvable pour ce numéro." };
 }
 
+/**
+ * Marque 'expired' les rendez-vous confirmés dont la fin est passée.
+ * Jamais 'completed' : la ligne et toutes ses informations sont conservées,
+ * seul le statut change (les filtres status='confirmed' l'excluent
+ * naturellement des listes, disponibilités et rappels).
+ */
+export function expirePastAppointments() {
+  return db
+    .prepare("update appointments set status='expired' where status='confirmed' and end_utc<?")
+    .run(new Date().toISOString()).changes;
+}
+
 export const MAX_REMINDER_ATTEMPTS = 3;
 
 /** Rendez-vous à rappeler : dans les prochaines `hoursBefore` h, pas trop proches, pris longtemps à l'avance,
