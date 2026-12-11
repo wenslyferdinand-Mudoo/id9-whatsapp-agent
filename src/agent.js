@@ -341,10 +341,10 @@ function runTool(name, input, ctx) {
 }
 
 // ---------- Claude ----------
-async function turnClaude(ctx, history, text, model) {
+async function turnClaude(ctx, history, text, model, system) {
   const messages = [...history, { role: "user", content: text }];
   for (let i = 0; i < 6; i++) {
-    const res = await getClient().messages.create({ model, max_tokens: 1000, system: systemPrompt(), tools, messages });
+    const res = await getClient().messages.create({ model, max_tokens: 1000, system, tools, messages });
     messages.push({ role: "assistant", content: res.content });
     if (res.stop_reason !== "tool_use")
       return res.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
@@ -382,14 +382,14 @@ export async function geminiHttp(body, model, timeoutMs = GEMINI_TIMEOUT_MS) {
 let gemini = geminiHttp;
 export const _setGemini = (f) => (gemini = f); // pour les tests
 
-async function turnGemini(ctx, history, text, model) {
+async function turnGemini(ctx, history, text, model, system) {
   const contents = [
     ...history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
     { role: "user", parts: [{ text }] },
   ];
   for (let i = 0; i < 6; i++) {
     const res = await gemini({
-      systemInstruction: { parts: [{ text: systemPrompt() }] },
+      systemInstruction: { parts: [{ text: system }] },
       contents,
       tools: geminiTools,
       generationConfig: { temperature: 0.3 },
@@ -461,9 +461,9 @@ const parseArgs = (raw, id) => {
   }
 };
 
-async function turnOpenAI(ctx, history, text, cfg) {
+async function turnOpenAI(ctx, history, text, cfg, system) {
   const messages = [
-    { role: "system", content: systemPrompt() },
+    { role: "system", content: system },
     ...history.map((m) => ({ role: m.role, content: m.content })),
     { role: "user", content: text },
   ];
@@ -520,6 +520,9 @@ export function guardSlotClaims(reply, ctx) {
 export async function handleMessage({ phone, text }) {
   text = String(text).slice(0, 1000);
   const history = loadHistory(phone);
+  // Le prompt système est construit une seule fois par message : il était
+  // régénéré (calendrier Luxon inclus) à chaque round de chaque provider.
+  const system = systemPrompt();
   let reply = "";
   let lastErr = null;
   let events = [];
@@ -533,7 +536,7 @@ export async function handleMessage({ phone, text }) {
       const t0 = Date.now();
       try {
         const run = p.kind === "openai" ? turnOpenAI : p.kind === "gemini" ? turnGemini : turnClaude;
-        reply = await run(ctx, history, text, p.kind === "openai" ? p : p.model);
+        reply = await run(ctx, history, text, p.kind === "openai" ? p : p.model, system);
         console.info(`[llm] ${p.id}/${p.model ?? "?"} ${Date.now() - t0}ms -> ${reply ? "ok" : "empty"}`);
         if (reply) {
           events = ctx.events;
