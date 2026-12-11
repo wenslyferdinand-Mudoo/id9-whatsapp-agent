@@ -334,3 +334,34 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 - Aucune preuve de test d'intégration combiné n'est disponible à ce stade.
 
 **Statut de PR #27 :** À VÉRIFIER — CI source verte ; intégration combinée bloquée par le working tree local sale, nettoyage autorisé mais non encore exécuté ; merge et déploiement non autorisés.
+
+## 14. Reprise ChatGPT après épuisement du quota Devin — 11 décembre 2026
+
+### Actions GitHub effectuées
+
+- Audit de la PR #27 : ouverte, non fusionnée, `mergeable=true`, source `fix/quote-hardening` @ `b358528e7a769041e244aa06c874adae98fb006a`, cible `integration/consolidation` @ `3ca2d9700687e06a66e81b9358443bab2b433019`.
+- Vérification du diff : 3 fichiers (`src/quotes/index.js`, `test/quote.test.js`, `docs/PROJECT_MEMORY.md`) ; aucune modification applicative supplémentaire identifiée pendant cette reprise.
+- CI source PR #27 : Run #125, ID `48843404662`, événement `push`, job `test` SUCCESS ; les étapes checkout, setup Node, `npm ci` et `npm test` sont terminées avec succès.
+- Correction documentaire de la description de PR #27 : HEAD source, commits, test de régression corrigé, limites et absence de validation combinée explicités.
+- Défaut du workflow CI constaté : `.github/workflows/test.yml` ne déclenchait les événements `pull_request` que pour `master`, donc pas pour les PR ciblant `integration/consolidation`.
+- PR #28 créée : [ci: run tests for integration consolidation](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/pull/28), branche `fix/ci-integration-validation`, commit `9537ad4419350f34d4255bbab2bbaff43e7b5e35`, cible `integration/consolidation`. Le diff se limite à ajouter `integration/consolidation` aux cibles pull_request et `integration/**` aux branches push.
+- CI PR #28 : Run #127, ID `48855681310`, événement `push`, job `test` SUCCESS ; checkout, setup Node, `npm ci` et `npm test` réussis.
+- PR #28 reste ouverte et non fusionnée. Sa correction CI n'est pas encore active sur la branche cible ; elle ne déclenchera donc les tests pull_request de PR #27 qu'après intégration dans `integration/consolidation`.
+
+### Limites non résolues
+
+- La validation combinée de PR #27 avec `integration/consolidation` n'a pas été exécutée. Aucun workflow pull_request pour #27 n'est disponible.
+- Devin s'était arrêté sur un working tree local modifié ; le quota Devin est désormais épuisé. ChatGPT n'a pas accès à ce répertoire local, n'a pas créé le backup, n'a restauré aucun fichier et n'a exécuté aucun test local.
+- Les rapports Devin antérieurs de tests locaux restent des résultats rapportés ; la preuve CI vérifiée ici concerne uniquement le HEAD source #27 et le commit de workflow #28.
+- Aucun merge, déploiement, modification de `master` ou modification directe de `integration/consolidation` n'a été effectué.
+
+### Prochaines étapes
+
+1. Revue de PR #28 ; ne la fusionner qu'après autorisation explicite.
+2. Après intégration de #28 dans `integration/consolidation`, vérifier que PR #27 reçoit un événement `pull_request` et que son job `npm test` passe sur le merge result.
+3. Si ce contrôle passe, refaire l'audit final du diff #27 et demander un GO séparé avant toute fusion.
+4. Reprendre la validation locale Devin seulement lorsque le quota est disponible, ou utiliser un environnement local autorisé équivalent.
+
+**Statut PR #27 :** À VÉRIFIER — CI source PASS ; validation combinée non exécutée.
+**Statut PR #28 :** À VÉRIFIER — CI push PASS ; revue et intégration dans la branche cible en attente.
+**Statut global :** aucun merge ni déploiement autorisé ou effectué.
