@@ -24,6 +24,24 @@ const words = (value) => (normalize(value).match(/[a-z0-9]+/g) ?? []).filter((wo
 const containsPhrase = (text, phrases) => phrases.some((phrase) => normalize(text).includes(normalize(phrase)));
 const containsPaymentIntent = (text) => PAYMENT_TERMS.some((term) => term.includes(" ") ? normalize(text).includes(normalize(term)) : words(text).includes(normalize(term)));
 
+// Index de mots précalculé par entrée de catalogue : le scoring ne retokenise
+// plus titre/mots-clés/contenu à chaque requête. WeakMap indexée sur l'objet
+// entrée : une entrée ajoutée dynamiquement obtient son index à la volée et un
+// catalogue rechargé (nouveaux objets) est naturellement re-indexé.
+const entryWordCache = new WeakMap();
+const wordsOf = (entry) => {
+  let cached = entryWordCache.get(entry);
+  if (!cached) {
+    cached = {
+      title: new Set(words(entry.title)),
+      keywords: new Set(entry.keywords.flatMap(words)),
+      content: new Set(words(entry.content)),
+    };
+    entryWordCache.set(entry, cached);
+  }
+  return cached;
+};
+
 export function detectKnowledgeDomain(query) {
   const text = normalize(query);
   const scores = Object.entries(DOMAIN_TERMS).map(([domain, terms]) => ({
@@ -62,9 +80,7 @@ export function searchKnowledge(query, { domain = null, limit = 5, unclearCount 
     .map(([intent]) => intent);
 
   const scored = listKnowledge().filter((entry) => !detectedDomain || entry.domain === detectedDomain).map((entry) => {
-    const titleWords = new Set(words(entry.title));
-    const keywordWords = new Set(entry.keywords.flatMap(words));
-    const contentWords = new Set(words(entry.content));
+    const { title: titleWords, keywords: keywordWords, content: contentWords } = wordsOf(entry);
     let score = 0;
     for (const word of queryWords) {
       if (keywordWords.has(word)) score += 4;
