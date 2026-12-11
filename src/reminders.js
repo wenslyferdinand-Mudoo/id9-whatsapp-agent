@@ -52,19 +52,34 @@ export async function sendDueReminders(sendRaw, {
   return result;
 }
 
+/** Empêche deux cycles asynchrones identiques de se chevaucher dans une même instance. */
+export function createSingleFlight(task) {
+  let running = false;
+  return async (...args) => {
+    if (running) return false;
+    running = true;
+    try {
+      await task(...args);
+      return true;
+    } finally {
+      running = false;
+    }
+  };
+}
+
 /** Rappels J-1 par template WhatsApp (obligatoire hors fenêtre de 24 h). Actif si REMINDER_TEMPLATE est défini.
  *  Corps du template attendu : variables {{1}} = nom, {{2}} = jour, {{3}} = heure. */
 export function startReminders(sendRaw, { intervalMs = 5 * 60e3 } = {}) {
   const name = process.env.REMINDER_TEMPLATE;
   if (!name) return;
   const lang = process.env.REMINDER_LANG || "fr";
-  const tick = async () => {
+  const tick = createSingleFlight(async () => {
     try {
       await sendDueReminders(sendRaw, { templateName: name, lang });
     } catch (e) {
       console.error("Rappels :", e.message);
     }
-  };
+  });
   setInterval(tick, intervalMs).unref();
   tick();
   console.log(`Rappels activés (template ${name}, ${lang})`);
