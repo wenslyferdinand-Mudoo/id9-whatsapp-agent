@@ -6,6 +6,8 @@ import { handleMessage } from "./agent.js";
 import db, { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setContactStatus } from "./db.js";
 import { resolveConsent } from "./consent.js";
 import { startReminders } from "./reminders.js";
+import { notify, retryPendingNotifications, recoverStaleSending } from "./notify.js";
+import { expirePastAppointments } from "./booking.js";
 import { config as C } from "./config.js";
 import { createRateLimiter } from "./rate-limit.js";
 
@@ -18,44 +20,153 @@ export const _setHttpFetch = (f) => (httpFetch = f); // pour les tests
 const fetchKapso = (url, options = {}, timeoutMs = KAPSO_TIMEOUT_MS) =>
   httpFetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
 
-let phoneId = PHONE_NUMBER_ID || getSetting("phone_number_id") || null;
+// Routage sortant WhatsApp : PHONE_NUMBER_ID (env) est la seule configuration de confiance
+// et rend le routage disponible immédiatement. Sans configuration explicite, un identifiant
+// n'est utilisé qu'après validation auprès de Kapso : une valeur settings persistée n'est
+// jamais considérée comme fiable avant confirmation, et un webhook reçu pendant la détection
+// attend le même résultat au lieu de déclencher une validation parallèle.
+export function createPhoneIdRouter({
+  envPhoneId = null,
+  initial = null,
+  displayNumber,
+  fetchPhoneNumbers,
+  setSetting,
+  logger = console,
+}) {
+  const locked = Boolean(envPhoneId);
+  let current = envPhoneId || null;
+  let ready = locked;
+  let detectPromise = null;
+  const ignored = new Set();
+  let numbersPromise = null;
 
-const learnPhoneId = (id) => {
-  if (id && id !== phoneId) {
-    phoneId = id;
+  // La clé settings ne doit jamais contredire la configuration explicite.
+  if (locked && initial !== envPhoneId) setSetting("phone_number_id", envPhoneId);
+
+  // La liste Kapso n'est mise en cache qu'en cas de succès : un échec doit pouvoir
+  // être retenté par la détection suivante au lieu de rester bloqué à jamais.
+  const listNumbers = () => {
+    numbersPromise ??= fetchPhoneNumbers()
+      .then((list) => {
+        if (!Array.isArray(list) || !list.length) numbersPromise = null;
+        return list;
+      })
+      .catch(() => {
+        numbersPromise = null;
+        return null;
+      });
+    return numbersPromise;
+  };
+
+  const isBusinessItem = (item) =>
+    JSON.stringify(item).replace(/\D/g, "").includes(displayNumber);
+
+  const resolveBusinessId = async () => {
+    const list = await listNumbers();
+    if (!list) return { status: "unavailable" };
+    const mine = list.filter(isBusinessItem);
+    const pick = mine.length === 1 ? mine[0] : list.length === 1 ? list[0] : null;
+    return pick?.phone_number_id ? { status: "ok", id: pick.phone_number_id } : { status: "ambiguous" };
+  };
+
+  const adopt = (id) => {
+    current = id;
+    ready = true;
     setSetting("phone_number_id", id);
-    console.log("phone_number_id détecté :", id);
-  }
-};
+    logger.log("phone_number_id détecté :", id);
+  };
 
-async function detectPhoneId() {
-  if (phoneId) return;
-  try {
+  const warnIgnored = (id) => {
+    if (ignored.has(id)) return;
+    ignored.add(id);
+    logger.warn(`phone_number_id ${id} ignoré : PHONE_NUMBER_ID configuré prime`);
+  };
+
+  // Détection partagée : les appels concurrents (boot, webhooks, envois) attendent
+  // le même résultat. En cas d'échec, la promesse est libérée pour permettre un retry.
+  const detect = () => {
+    if (locked) {
+      detectPromise ??= (async () => {
+        const r = await resolveBusinessId();
+        if (r.status === "ok" && r.id !== current)
+          logger.warn(`PHONE_NUMBER_ID (${current}) diffère du numéro métier détecté (${r.id})`);
+        return current;
+      })();
+      return detectPromise;
+    }
+    if (!detectPromise) {
+      detectPromise = (async () => {
+        try {
+          const r = await resolveBusinessId();
+          if (r.status === "ok") {
+            if (current !== r.id) adopt(r.id);
+          } else {
+            ready = false;
+            current = null;
+            logger.warn(
+              r.status === "ambiguous"
+                ? "phone_number_id indéterminé : plusieurs numéros possibles chez Kapso"
+                : "phone_number_id indisponible : détection Kapso impossible",
+            );
+          }
+        } catch (error) {
+          ready = false;
+          current = null;
+          logger.warn("Détection du phone_number_id impossible :", error.message);
+        } finally {
+          if (!ready) detectPromise = null;
+        }
+        return current;
+      })();
+    }
+    return detectPromise;
+  };
+
+  // Attend que le routage soit utilisable ; résout immédiatement si déjà prêt.
+  const whenReady = () => (ready ? Promise.resolve(current) : detect());
+
+  const get = () => (ready ? current : null);
+
+  const learn = async (id) => {
+    if (typeof id !== "string" || !id.trim()) return get();
+    const candidate = id.trim();
+    if (candidate === current) return get();
+    if (locked) {
+      warnIgnored(candidate);
+      return get();
+    }
+    await whenReady();
+    if (!ready || candidate === current) return get();
+    logger.warn(`phone_number_id ${candidate} ignoré : ne correspond pas au numéro métier (${current})`);
+    return get();
+  };
+
+  return { learn, detect, whenReady, get, locked: () => locked };
+}
+
+const phoneRouter = createPhoneIdRouter({
+  envPhoneId: PHONE_NUMBER_ID?.trim() || null,
+  initial: getSetting("phone_number_id"),
+  displayNumber: C.displayNumber,
+  fetchPhoneNumbers: async () => {
     const response = await fetchKapso("https://api.kapso.ai/platform/v1/whatsapp/phone_numbers", {
       headers: { "X-API-Key": KAPSO_API_KEY },
     });
-    if (!response.ok) return console.warn("Détection du phone_number_id impossible :", response.status);
+    if (!response.ok) return null;
     const body = await response.json();
-    const list = Array.isArray(body) ? body : body.data ?? [];
-    const mine = list.filter((item) => JSON.stringify(item).replace(/\D/g, "").includes(C.displayNumber));
-    const pick = mine.length === 1 ? mine[0] : list.length === 1 ? list[0] : null;
-    if (pick?.phone_number_id) learnPhoneId(pick.phone_number_id);
-    else console.warn(
-      "Plusieurs numéros chez Kapso, je l'apprendrai au premier message reçu :",
-      list.map((item) => `${item.name ?? "?"}=${item.phone_number_id}`).join(", "),
-    );
-  } catch (error) {
-    console.warn("Détection du phone_number_id impossible :", error.message);
-  }
-}
+    return Array.isArray(body) ? body : body.data ?? [];
+  },
+  setSetting,
+});
 
 export async function graph(body, timeoutMs = KAPSO_TIMEOUT_MS) {
-  if (!phoneId) {
+  const pid = phoneRouter.get();
+  if (!pid) {
     console.error("phone_number_id encore inconnu : envoi impossible");
     return false;
   }
   try {
-    const response = await fetchKapso(`https://api.kapso.ai/meta/whatsapp/v24.0/${phoneId}/messages`, {
+    const response = await fetchKapso(`https://api.kapso.ai/meta/whatsapp/v24.0/${pid}/messages`, {
       method: "POST",
       headers: { "X-API-Key": KAPSO_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", ...body }),
@@ -73,7 +184,26 @@ const markRead = (id) => graph({ status: "read", message_id: id });
 
 async function notifyOwner(phone, events) {
   if (!OWNER_PHONE) return;
+  const send = (body) => sendText(OWNER_PHONE, body);
   for (const event of events ?? []) {
+    // Notifications commerciales et demandes de devis : file persistante avec retry,
+    // déduplication et états pending/sending/sent/failed.
+    if (event.type === "notify") {
+      await notify(phone, {
+        kind: "commercial_notify",
+        signature: event.signature,
+        body: `À vérifier (sans transfert) : +${phone} — ${event.reason}`,
+      }, send);
+      continue;
+    }
+    if (event.type === "quote_submitted") {
+      await notify(phone, {
+        kind: "quote_submitted",
+        signature: event.signature,
+        body: `${event.summary}\n\nClient joignable : +${phone} — répondre par e-mail pour le devis.`,
+      }, send);
+      continue;
+    }
     const line =
       event.type === "booking" ? `Nouveau RDV #${event.id} : ${event.name} (+${phone}) — ${event.service}, ${event.jour} à ${event.heure}`
       : event.type === "cancel" ? `RDV #${event.id} annulé par +${phone}`
@@ -104,6 +234,10 @@ async function process_(message) {
   if (decision.statusChanged) setContactStatus(phone, decision.status);
 
   if (decision.action === "ignore") return;
+  // Aucun envoi ne doit partir avant que le numéro métier soit validé (détection Kapso
+  // partagée au premier message si PHONE_NUMBER_ID est absent). Sans env, la première
+  // requête attend la détection ; en cas d'échec elle est retentée au message suivant.
+  await phoneRouter.whenReady();
   await markRead(message.id);
 
   if (decision.action === "prompt") {
@@ -211,7 +345,7 @@ export function createApp(deps = {}) {
   const seenMessage = deps.seen ?? seen;
   const enqueueMessage = deps.enqueue ?? enqueue;
   const processMessage = deps.processMessage ?? process_;
-  const learnPhone = deps.learnPhoneId ?? learnPhoneId;
+  const learnPhone = deps.learnPhoneId ?? phoneRouter.learn;
   const logger = deps.logger ?? console;
   const idempotencyKeys = deps.idempotencyKeys ?? new Set();
 
@@ -282,11 +416,20 @@ function validateEnvironment() {
 
 export function startServer() {
   validateEnvironment();
-  const app = createApp({ WEBHOOK_SECRET, seen, enqueue, processMessage: process_, learnPhoneId });
+  const app = createApp({ WEBHOOK_SECRET, seen, enqueue, processMessage: process_, learnPhoneId: phoneRouter.learn });
   const server = app.listen(PORT, () => {
     console.log(`Agent ID9 sur le port ${PORT}`);
-    detectPhoneId();
+    phoneRouter.detect();
     startReminders(graph);
+    // File de notifications : récupération des envois interrompus + retry périodique.
+    recoverStaleSending();
+    expirePastAppointments();
+    const timer = setInterval(() => {
+      expirePastAppointments();
+      retryPendingNotifications((body) => sendText(OWNER_PHONE, body))
+        .catch((e) => console.error("retry notifications :", e.message));
+    }, 5 * 60e3);
+    timer.unref?.();
   });
   return server;
 }

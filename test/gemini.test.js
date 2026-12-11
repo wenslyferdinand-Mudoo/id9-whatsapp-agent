@@ -37,7 +37,7 @@ assert.ok(fr.response.slots.includes("10:00"), "Gemini reçoit les vrais crénea
 
 // 2) déclarations d'outils compatibles Gemini
 const decl = calls[0].tools[0].functionDeclarations;
-assert.equal(decl.length, 5);
+assert.equal(decl.length, 12);
 assert.equal(decl.find((x) => x.name === "list_my_appointments").parameters, undefined, "pas de schéma vide");
 assert.ok(!JSON.stringify(decl).includes('"enum"'), "pas d'enum");
 assert.match(calls[0].systemInstruction.parts[0].text, new RegExp(date));
