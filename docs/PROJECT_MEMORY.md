@@ -315,7 +315,7 @@ Décisions de Wensly requises : politique STOP/EFFACER/rétention, durée de sil
 
 | Date | Mise à jour | Preuve / source |
 |---|---|---|
-| 2026-12-11 | Revue de l'audit senior et rédaction d'une proposition Inbox/Outbox durable. Aucun changement runtime ; éléments non validés consignés pour revue avec Devin. | `docs/architecture/2026-12-11-durable-inbox-outbox.md` ; PR #25 et CI finale SUCCESS |
+| 2026-12-11 | Revue de l'audit senior et rédaction d'une proposition Inbox/Outbox durable. Aucun changement runtime ; éléments non validés consignés pour revue avec Devin. CI PR #26 vérifiée SUCCESS (run #48727204261, job test réussi) sur HEAD `49c651e`. | `docs/architecture/2026-12-11-durable-inbox-outbox.md` ; PR #25/#26 ; [CI PR #26](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48727204261) SUCCESS |
 
 ## 13. Prochaine action recommandée
 
