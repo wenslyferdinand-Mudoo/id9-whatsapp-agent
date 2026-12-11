@@ -9,6 +9,7 @@ process.env.ANTHROPIC_API_KEY = "test-claude-key";
 const assert = (await import("node:assert/strict")).default;
 const { handleMessage, _setGemini, _setClient, _setChatFetch } = await import("../src/agent.js");
 const { isMuted } = await import("../src/db.js");
+const { listUpcoming } = await import("../src/booking.js");
 const { DateTime } = await import("luxon");
 const { config: C } = await import("../src/config.js");
 
