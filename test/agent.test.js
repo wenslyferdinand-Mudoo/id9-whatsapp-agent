@@ -1,4 +1,4 @@
-﻿process.env.DB_PATH = ":memory:";
+process.env.DB_PATH = ":memory:";
 process.env.ANTHROPIC_API_KEY = "test";
 const assert = (await import("node:assert/strict")).default;
 const { DateTime } = await import("luxon");
@@ -22,34 +22,34 @@ const fake = (script) => {
 // 0) le client Anthropic est configuré avec un timeout borné (avant tout _setClient)
 assert.equal(getClient().timeout, 15_000, "timeout SDK Anthropic = 15 s");
 
-// 1) rÃ©servation complÃ¨te : crÃ©neaux -> rÃ©servation -> rÃ©ponse
+// 1) réservation complète : créneaux -> réservation -> réponse
 let f = fake([
   tu("a", "get_available_slots", { date }),
   tu("b", "book_appointment", { name: "Marie", service_id: "consultation", date, time: "10:00" }),
-  txt("C'est rÃ©servÃ© !"),
+  txt("C'est réservé !"),
 ]);
 _setClient(f);
 const r = await handleMessage({ phone: "50911111111", text: "Bonjour, un rdv svp" });
-assert.equal(r.reply, "C'est rÃ©servÃ© !");
+assert.equal(r.reply, "C'est réservé !");
 assert.equal(r.events[0].type, "booking");
 assert.equal(listUpcoming("50911111111").length, 1);
 const slotsResult = JSON.parse(f.calls[1].messages.at(-1).content[0].content);
-assert.ok(slotsResult.slots.includes("10:00"), "le modÃ¨le reÃ§oit les vrais crÃ©neaux");
+assert.ok(slotsResult.slots.includes("10:00"), "le modèle reçoit les vrais créneaux");
 assert.match(f.calls[0].system, new RegExp(date), "le calendrier est dans le prompt");
 
-// 2) l'historique ne garde que du texte, et le numÃ©ro vient du serveur (pas du modÃ¨le)
+// 2) l'historique ne garde que du texte, et le numéro vient du serveur (pas du modèle)
 const hist = JSON.parse(db.prepare("select json from history where phone=?").get("50911111111").json);
 assert.deepEqual(hist.map((m) => typeof m.content), ["string", "string"]);
 
 // 3) passage de relais : bot muet ensuite
-f = fake([tu("c", "handoff_to_human", { reason: "demande de devis" }), txt("L'Ã©quipe vous rÃ©pond.")]);
+f = fake([tu("c", "handoff_to_human", { reason: "demande de devis" }), txt("L'équipe vous répond.")]);
 _setClient(f);
-const h = await handleMessage({ phone: "50922222222", text: "Combien coÃ»te un logo ?" });
+const h = await handleMessage({ phone: "50922222222", text: "Combien coûte un logo ?" });
 assert.equal(h.events[0].type, "handoff");
 assert.ok(isMuted("50922222222"));
 assert.ok(!isMuted("50933333333"));
 
-// 4) rappels : seulement les RDV proches, pris longtemps Ã  l'avance
+// 4) rappels : seulement les RDV proches, pris longtemps à l'avance
 const ins = db.prepare("insert into appointments(phone,name,service,start_utc,end_utc,created_at) values (?,?,?,?,?,?)");
 const start = DateTime.utc().plus({ hours: 10 });
 ins.run("50944444444", "Paul", "consultation", start.toISO(), start.plus({ minutes: 30 }).toISO(), DateTime.utc().minus({ days: 2 }).toSQL({ includeOffset: false }));

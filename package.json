@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node test/booking.test.js && node test/agent.test.js && node test/gemini.test.js && node test/fallback.test.js && node test/server.test.js && node test/consent.test.js && node test/providers.test.js && node test/llm-order.test.js && node test/knowledge.test.js"
+    "test": "node test/booking.test.js && node test/agent.test.js && node test/gemini.test.js && node test/fallback.test.js && node test/server.test.js && node test/consent.test.js && node test/providers.test.js && node test/llm-order.test.js && node test/knowledge.test.js && node test/repository-hygiene.test.js"
   },
   "engines": {
     "node": ">=20.6"

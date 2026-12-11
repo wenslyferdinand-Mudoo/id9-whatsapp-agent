@@ -46,7 +46,7 @@
 
 ## E. Limites et réserves
 
-- Le rendez-vous #1 de Celestin Ronald (shooting, 9 décembre 2026 à 15 h, `confirmed`) **n'appartient pas** au numéro utilisé pour ce test : son absence dans la liste est donc normale et attendue. La consultation depuis le numéro propriétaire du RDV reste à valider.
+- Un rendez-vous existant associé à un autre contact ne correspond pas au numéro de test ; son absence dans la liste est donc normale et attendue. La consultation depuis le numéro propriétaire du RDV reste à valider.
 - Le fournisseur LLM réellement utilisé pendant ce scénario n'a pas pu être confirmé dans les logs (sortie console du serveur non relue a posteriori).
 - Le fallback après épuisement du quota Gemini (HTTP 429) semble avoir fonctionné — une réponse a bien été délivrée — mais la trace exacte du provider ayant répondu n'est pas vérifiable après coup.
 - Le consentement ne couvre que les échanges entrants ; les rappels automatiques sont désormais conditionnés au statut `active` (vérifié par les tests automatisés, non rejoué en live lors de ce scénario).
