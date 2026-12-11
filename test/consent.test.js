@@ -132,6 +132,16 @@ async function testHandoffMuteConsent() {
     mark = await say("hm-5", "Bonjour");
     assert.ok(textsTo(phone, mark).some((b) => b.text.body === "Reponse bot ID9"), "l'assistant répond après OUI");
 
+    // Une image sans transcription reçoit une réponse contrôlée, sans appel IA.
+    const image = waMessage("hm-image", "", phone);
+    image.message.type = "image";
+    delete image.message.text;
+    mark = sent.length;
+    const imageResponse = await postWebhook(server, image);
+    assert.equal(imageResponse.status, 200);
+    await drain();
+    assert.ok(textsTo(phone, mark).some((b) => /message texte/.test(b.text.body)));
+
     // Un STOP prononcé est appliqué à partir de la transcription audio Kapso.
     const audio = waMessage("hm-audio-stop", "", phone);
     audio.message.type = "audio";

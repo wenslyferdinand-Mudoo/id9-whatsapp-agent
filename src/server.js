@@ -185,10 +185,6 @@ export function kapsoToInternal(payload) {
     : "";
 
   if (message.type === "text" && (typeof body !== "string" || !body.trim())) return null;
-  if ((typeof transcript === "string" && transcript.trim()) || (typeof interactiveText === "string" && interactiveText.trim())) {
-    // Les commandes STOP/NON vocales ou interactives suivent le même contrôle de consentement.
-  }
-
   const phone = extractPhone(payload);
   if (typeof phone !== "string" || !phone.trim()) return null;
 
