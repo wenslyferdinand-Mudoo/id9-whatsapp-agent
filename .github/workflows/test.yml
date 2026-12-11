@@ -2,9 +2,9 @@ name: Tests
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, "integration/consolidation"]
   push:
-    branches: [master, "fix/**"]
+    branches: [master, "fix/**", "integration/**"]
 
 permissions:
   contents: read
