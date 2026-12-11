@@ -74,7 +74,7 @@ const tools = [
         name: { type: "string", minLength: 1, maxLength: 100 },
         service_id: { type: "string", enum: C.services.map((s) => s.id) },
         date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "AAAA-MM-JJ" },
-        time: { type: "string", pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d$", description: "HH:mm, un créneau renvoyé par get_available_slots" },
+        time: { type: "string", pattern: "^(?:[01]\d|2[0-3]):[0-5]\d$", description: "HH:mm, un créneau renvoyé par get_available_slots" },
       },
       required: ["name", "service_id", "date", "time"],
       additionalProperties: false,
@@ -169,7 +169,7 @@ const TOOL_FIELDS = {
   handoff_to_human: ["reason"],
 };
 const validDate = (value) => typeof value === "string"
-  && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+  && /^\d{4}-\\d{2}-\\d{2}$/.test(value)
   && DateTime.fromISO(value, { zone: C.timezone }).isValid
   && DateTime.fromISO(value, { zone: C.timezone }).toISODate() === value;
 
@@ -190,7 +190,7 @@ function validateToolInput(name, input) {
       if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 100) return "Nom invalide (1 à 100 caractères).";
       if (typeof input.service_id !== "string" || !C.services.some((service) => service.id === input.service_id)) return "Service inconnu.";
       if (!validDate(input.date)) return "Date invalide : format AAAA-MM-JJ requis.";
-      if (typeof input.time !== "string" || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(input.time)) return "Heure invalide : format HH:mm requis.";
+      if (typeof input.time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.time)) return "Heure invalide : format HH:mm requis.";
       break;
     case "cancel_appointment":
       if (!Number.isSafeInteger(input.appointment_id) || input.appointment_id < 1) return "Identifiant de rendez-vous invalide.";
