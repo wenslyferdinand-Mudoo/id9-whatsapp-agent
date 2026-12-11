@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { createSingleFlight } from "../src/reminders.js";
+process.env.DB_PATH = ":memory:";
+const { createSingleFlight } = await import("../src/reminders.js");
 
 let calls = 0;
 let release;
