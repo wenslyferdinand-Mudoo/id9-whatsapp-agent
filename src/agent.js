@@ -364,6 +364,7 @@ export async function handleMessage({ phone, text }) {
   let reply = "";
   let lastErr = null;
   let events = [];
+  let provider = null;
   for (const p of ORDER) {
     // Contexte isolé par fournisseur : si une mutation métier a été exécutée, on ne retente
     // pas avec l'autre fournisseur (risque de double réservation) et on garde ses événements.
@@ -373,11 +374,13 @@ export async function handleMessage({ phone, text }) {
       reply = await run(ctx, history, text, p.kind === "openai" ? p : p.model);
       if (reply) {
         events = ctx.events;
+        provider = p.id;
         break;
       }
       console.warn(`${p.id} : réponse vide`);
       if (ctx.mutated) {
         events = ctx.events;
+        provider = p.id;
         break;
       }
     } catch (e) {
@@ -385,6 +388,7 @@ export async function handleMessage({ phone, text }) {
       console.error(`${p.id} a échoué (${e.status ?? ""} ${e.message})${p !== ORDER.at(-1) ? " -> secours" : ""}`);
       if (ctx.mutated) {
         events = ctx.events;
+        provider = p.id;
         break;
       }
     }
@@ -396,5 +400,6 @@ export async function handleMessage({ phone, text }) {
 
   // On ne garde que les tours texte (évite les blocs d'outils orphelins)
   saveHistory(phone, [...history, { role: "user", content: text }, { role: "assistant", content: reply }]);
-  return { reply, events };
+  console.log(`IA : réponse de ${provider ?? "aucun fournisseur (message de repli)"}`);
+  return { reply, events, provider };
 }
