@@ -60,7 +60,7 @@ const tools = [
     description: "Créneaux libres pour une date (heure locale de l'agence).",
     input_schema: {
       type: "object",
-      properties: { date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "AAAA-MM-JJ" } },
+      properties: { date: { type: "string", pattern: "^\\d{4}-\d{2}-\d{2}$", description: "AAAA-MM-JJ" } },
       required: ["date"],
       additionalProperties: false,
     },
@@ -73,7 +73,7 @@ const tools = [
       properties: {
         name: { type: "string", minLength: 1, maxLength: 100 },
         service_id: { type: "string", enum: C.services.map((s) => s.id) },
-        date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "AAAA-MM-JJ" },
+        date: { type: "string", pattern: "^\\d{4}-\d{2}-\d{2}$", description: "AAAA-MM-JJ" },
         time: { type: "string", pattern: "^(?:[01]\d|2[0-3]):[0-5]\d$", description: "HH:mm, un créneau renvoyé par get_available_slots" },
       },
       required: ["name", "service_id", "date", "time"],
@@ -169,7 +169,7 @@ const TOOL_FIELDS = {
   handoff_to_human: ["reason"],
 };
 const validDate = (value) => typeof value === "string"
-  && /^\d{4}-\\d{2}-\\d{2}$/.test(value)
+  && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && DateTime.fromISO(value, { zone: C.timezone }).isValid
   && DateTime.fromISO(value, { zone: C.timezone }).toISODate() === value;
 
