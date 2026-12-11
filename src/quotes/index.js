@@ -152,11 +152,13 @@ export function submitQuote({ phone }) {
     // Aucun brouillon actif : un submit rejoué sur une demande déjà transmise est idempotent,
     // y compris après les transitions équipe (quote_in_progress, quote_sent).
     // 'cancelled' et les brouillons jamais soumis restent exclus volontairement.
-    const already = db
-      .prepare("select * from quote_requests where phone=? and status in ('submitted','quote_in_progress','quote_sent') order by id desc limit 1")
+    // On ne consulte que la dernière demande du client : une demande plus ancienne
+    // déjà transmise ne doit pas masquer une demande plus récente annulée.
+    const last = db
+      .prepare("select * from quote_requests where phone=? order by id desc limit 1")
       .get(phone);
-    if (already) {
-      return { ok: true, already: true, quote: publicQuote({ ...already, fields: JSON.parse(already.fields || "{}") }) };
+    if (last && ["submitted", "quote_in_progress", "quote_sent"].includes(last.status)) {
+      return { ok: true, already: true, quote: publicQuote({ ...last, fields: JSON.parse(last.fields || "{}") }) };
     }
     return { error: "Aucune demande en cours pour ce client." };
   }
