@@ -286,9 +286,27 @@ Statuts autorisés : **À FAIRE**, **EN COURS**, **BLOQUÉ**, **À VÉRIFIER**, 
 |---|---|---|
 | 2026-12-10 | Création de la mémoire centrale ; inventaire master, PR #10/#19, issues #11–#22, décisions Kapso et rapports de session consignés. | Dépôt GitHub consulté ; README, package.json, config, PR et issues ; conversations du projet |
 | 2026-12-11 | Audit senior master @ `4af9702` ; PR brouillon #25 créée depuis master ; corrections de confidentialité documentaire, médias/transcriptions, limiteur mémoire, validation outils, traçabilité IA, rappels, configuration fournisseurs, readiness SQLite et pinning des actions CI. Les risques inbox/outbox, STOP/rétention, routage réel et exploitation restent non validés. | [PR #25](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/pull/25) ; master CI [run #50](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48686226781) SUCCESS ; branche CI [run PR #48723342816](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723342816) et [run push #48723336416](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723336416) SUCCESS sur `651d7ae` ; rapport `docs/audits/2026-12-11-senior-audit-plan.md` |
+| 2026-12-11 | Revalidation GitHub : PR #25 toujours ouverte/brouillon ; branche à 32 commits au-dessus de master, sans divergence ; CI PR #48723852745 SUCCESS sur HEAD `abf56bd`. Création d'une branche documentaire depuis ce HEAD et ajout d'une proposition détaillée Inbox/Outbox, des états, leases, dead-letter, limites d'idempotence externe, confirmation métier, sauvegarde/restauration et critères de tests. Aucune correction runtime ni validation réelle Kapso/WhatsApp réalisée. | [PR #25](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/pull/25) ; [architecture durable](architecture/2026-12-11-durable-inbox-outbox.md) ; [CI PR #48723852745](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723852745) SUCCESS |
 
 **Limite d'automatisation :** cette procédure est un engagement de travail pour les sessions auxquelles l'assistant participe. Elle ne garantit pas une synchronisation automatique des conversations auxquelles il n'a pas accès. Une automatisation GitHub supplémentaire nécessiterait une conception et une autorisation séparées.
 
-## 12. Prochaine action recommandée
+## 12. État non validé à consulter avec Devin
 
-Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configuration du bloc Webhook, examiner les champs et définir le contrat HTTP sécurisé avant de saisir une URL, un secret ou d'activer le workflow.
+La proposition d'architecture est dans `docs/architecture/2026-12-11-durable-inbox-outbox.md`. Elle n'est pas une implémentation. Avant tout changement de runtime, Devin et ChatGPT doivent reprendre ces points :
+
+- Inbox : ACK après commit SQLite, déduplication unique, reprise par lease, ordre par contact, batch partiellement invalide et dead-letter.
+- Outbox : réponses client et notifications owner durables ; retries avec backoff ; état `delivery_unknown` si timeout ambigu ; vérifier si Kapso/Meta fournit une clé d'idempotence ou une corrélation fiable.
+- Opérations métier : idempotence de réservation/annulation et confirmation explicite côté serveur, sans mutation sur simple intention LLM.
+- Handoff : persistance de la demande, état de notification, règle de silence/réactivation et template WhatsApp owner approuvé.
+- STOP/EFFACER : portée, exceptions, durée par catégorie, propagation aux sauvegardes et preuves minimales de consentement.
+- Routage : payloads Kapso expurgés, schéma batch, identifiant stable, BSUID, phone_number_id allowlisté, signature et timestamp anti-rejeu.
+- Exploitation : arrêt propre, stockage persistant, backup cohérent WAL, restauration testée, monitoring et mono-instance.
+- Compatibilité : Node >=20.6 annoncé contre better-sqlite3 13.2.0 nécessitant Node >=22 selon le lock ; choix requis.
+- Confidentialité : nature publique/privée du numéro de `src/config.js`, valeur affichée dans le log CI historique #48722644071, ancien rapport présent dans l'historique Git.
+- Assurance qualité : Node 20 non testé, audit CVE/SBOM périodique absent, Docker/Windows/restore non testés, aucune recette WhatsApp/Kapso réelle.
+
+**Règle :** aucun de ces points ne doit être présenté comme validé. Ne pas fusionner PR #25 ou cette branche, ne pas déployer, ne pas changer Kapso/Meta, ne pas réécrire l'historique Git et ne pas supprimer de données sans autorisation explicite.
+
+## 13. Prochaine action recommandée
+
+Organiser une revue technique avec Devin à partir de `docs/architecture/2026-12-11-durable-inbox-outbox.md`, puis recueillir les décisions métier de Wensly (STOP/EFFACER/rétention, handoff, confirmation rendez-vous, Node et hébergement). Après revue, découper l'implémentation en migrations/tests incrémentaux sur une branche dédiée. Conserver PR #25 indépendante et non fusionnée.
