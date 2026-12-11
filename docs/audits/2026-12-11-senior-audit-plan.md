@@ -47,6 +47,8 @@
 
 | A-026 | Moyenne | VÉRIFIÉ — `src/server.js:264-270`, `.env.example` | Le démarrage n'acceptait que Gemini/Claude alors que `LLM_PROVIDER` documente aussi Groq/OpenRouter/OpenAI. | Corrigé : toute clé IA supportée suffit ; test de démarrage Groq seul. |
 | A-032 | Faible | VÉRIFIÉ — CI #48723177393 | Le test d'hygiène a échoué sur une expression régulière mal échappée après l'ajout du contrôle de pinning des actions. | Corrigé dans `198045b1` ; CI finale PASS. |
+| A-033 | Moyenne | VÉRIFIÉ — `src/server.js:233-253`, `test/server.test.js` | Un batch peut contenir un objet sans message exploitable ; le webhook répond 200, ignore l'élément et n'a ni dead-letter ni métrique durable. | BLOQUÉ avec la file durable : rejeter tout le batch pourrait faire retraiter les éléments valides ; isoler/persister les éléments invalides. |
+| A-034 | Faible | VÉRIFIÉ — `src/server.js:199-203`, `src/db.js:25,48-49` | HMAC vérifié sur le corps brut et comparaison constante ; pas de timestamp signé/fenêtre de rejeu. L'ID WhatsApp persistant bloque le rejeu exact tant que la base est conservée. | À VÉRIFIER : vérifier si Kapso fournit un timestamp signé exploitable ; ne pas ajouter un header supposé. |
 | A-027 | À confirmer | VÉRIFIÉ — `src/config.js:10` | Un numéro de l'agence est codé en dur dans la configuration publique. Le fait qu'il soit personnel/privé n'est pas établi. | Décision : confirmer qu'il s'agit d'un numéro public d'entreprise ou le déplacer en variable d'environnement. |
 | A-028 | Moyenne | VÉRIFIÉ — `src/reminders.js:56-83` | Les cycles de rappels pouvaient se chevaucher dans une instance. | Corrigé par un verrou single-flight local et test concurrent. |
 | A-029 | Élevée | VÉRIFIÉ — `src/agent.js:57-108,176-203` | Les schémas et validations serveur n'imposaient pas de types/formats stricts ni le rejet des propriétés supplémentaires. | Corrigé : validation serveur stricte ; tests d'arguments malformés. |
@@ -151,9 +153,9 @@
 ## 9. Statut final des constats
 
 - **TERMINÉ sur cette branche** : A-001 (fichier courant seulement), A-002, A-005, A-008, A-009, A-013, A-015 (validation d'arguments), A-016 (mutation unique), A-017/A-028, A-020 (/ready SQLite), A-022 (actions SHA/v5 Node24), A-026, A-032.
-- **BLOQUÉ** : A-003, A-006, A-010, A-011, A-012, A-014, A-021, A-024, A-031. Ils exigent une architecture durable inbox/outbox, des preuves Kapso, une validation du routage ou une confirmation sur les logs ; un retry mémoire serait dangereux.
+- **BLOQUÉ** : A-003, A-006, A-010, A-011, A-012, A-014, A-021, A-024, A-031, A-033. Ils exigent une architecture durable inbox/outbox, des preuves Kapso, une validation du routage ou une confirmation sur les logs ; un retry mémoire serait dangereux.
 - **DÉCISION** : A-004/A-018 (rétention et effacement), A-007 (BSUID), A-019 (Node >=20.6 vs better-sqlite3 >=22), A-027 (nature publique/privée du numéro de configuration), confirmation serveur des réservations/annulations et réécriture historique Git.
-- **À VÉRIFIER** : A-023 (concurrence hors instance unique), A-025 (audit CVE indépendant).
+- **À VÉRIFIER** : A-023 (concurrence hors instance unique), A-025 (audit CVE indépendant), A-034 (timestamp/rejeu Kapso).
 
 ## 10. Limites et risques résiduels
 
