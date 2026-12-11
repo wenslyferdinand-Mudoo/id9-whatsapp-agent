@@ -176,9 +176,25 @@ export function extractPhone(payload) {
 export function kapsoToInternal(payload) {
   const message = payload?.message;
   if (!message || typeof message !== "object") return null;
-  if (message.kapso?.direction === "outbound") return null;
-  if (message.type !== "text" || typeof message.text?.body !== "string" || !message.text.body.trim()) return null;
+  if (message.kapso?.direction === "outbound" || message.type === "reaction") return null;
   if (typeof message.id !== "string" || !message.id.trim()) return null;
+
+  // Les transcriptions vocales Kapso et les réponses interactives sont du texte fiable à traiter
+  // par le même parcours consentement/agent. Le média brut n'est jamais transmis au LLM.
+  const transcript = message.type === "audio" ? message.kapso?.transcript?.text : null;
+  const interactiveText = message.button?.text
+    ?? message.interactive?.button_reply?.title
+    ?? message.interactive?.list_reply?.title
+    ?? message.interactive?.nfm_reply?.body;
+  const body = message.type === "text" ? message.text?.body
+    : typeof transcript === "string" ? transcript
+    : typeof interactiveText === "string" ? interactiveText
+    : "";
+
+  if (message.type === "text" && (typeof body !== "string" || !body.trim())) return null;
+  if ((typeof transcript === "string" && transcript.trim()) || (typeof interactiveText === "string" && interactiveText.trim())) {
+    // Les commandes STOP/NON vocales ou interactives suivent le même contrôle de consentement.
+  }
 
   const phone = extractPhone(payload);
   if (typeof phone !== "string" || !phone.trim()) return null;
@@ -186,8 +202,8 @@ export function kapsoToInternal(payload) {
   return {
     id: message.id,
     from: phone,
-    type: "text",
-    text: { body: message.text.body },
+    type: body.trim() ? "text" : message.type,
+    text: { body: typeof body === "string" ? body : "" },
   };
 }
 

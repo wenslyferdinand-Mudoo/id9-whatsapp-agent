@@ -132,6 +132,21 @@ async function testHandoffMuteConsent() {
     mark = await say("hm-5", "Bonjour");
     assert.ok(textsTo(phone, mark).some((b) => b.text.body === "Reponse bot ID9"), "l'assistant répond après OUI");
 
+    // Un STOP prononcé est appliqué à partir de la transcription audio Kapso.
+    const audio = waMessage("hm-audio-stop", "", phone);
+    audio.message.type = "audio";
+    audio.message.kapso.transcript = { text: "STOP" };
+    mark = sent.length;
+    const audioResponse = await postWebhook(server, audio);
+    assert.equal(audioResponse.status, 200);
+    await drain();
+    assert.equal(getContactStatus(phone), "declined", "STOP vocal désactive le consentement");
+    assert.ok(textsTo(phone, mark).some((b) => /ne vous répondra plus/.test(b.text.body)));
+
+    // Réactivation explicite avant le scénario de relais suivant.
+    await say("hm-reactivate-id9", "ID9");
+    await say("hm-reactivate-yes", "OUI");
+
     // Nouveau relais + STOP : declined, silence préservé.
     mute(phone, 12);
     mark = await say("hm-6", "STOP");

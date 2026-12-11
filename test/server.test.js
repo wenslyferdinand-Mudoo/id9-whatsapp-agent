@@ -83,7 +83,16 @@ async function testKapsoConversion() {
   })), null, "Les messages sortants sont ignorés");
 
   assert.equal(kapsoToInternal(makeMessage("reaction1", "", { type: "reaction" })), null);
-  assert.equal(kapsoToInternal(makeMessage("image1", "", { type: "image" })), null);
+  assert.deepEqual(kapsoToInternal(makeMessage("image1", "", { type: "image" })), {
+    id: "image1", from: "50912345678", type: "image", text: { body: "" },
+  }, "un média sans transcription reste identifiable pour la réponse contrôlée");
+  const audio = makeMessage("audio1", "", { type: "audio" });
+  audio.message.kapso.transcript = { text: "STOP" };
+  assert.deepEqual(kapsoToInternal(audio), {
+    id: "audio1", from: "50912345678", type: "text", text: { body: "STOP" },
+  }, "la transcription audio Kapso devient du texte pour le consentement");
+  const interactive = makeMessage("button1", "", { type: "button", button: { text: "OUI" } });
+  assert.equal(kapsoToInternal(interactive).text.body, "OUI", "la réponse interactive textuelle est reconnue");
   assert.equal(kapsoToInternal(makeMessage("", "Sans identifiant")), null);
   assert.equal(kapsoToInternal({
     message: { id: "no-phone", type: "text", text: { body: "Test" } },
