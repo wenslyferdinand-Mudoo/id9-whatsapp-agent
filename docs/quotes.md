@@ -33,12 +33,12 @@ Les autres prestations (`consultation`, `content`, `social_media`, `design`, `su
 - Seules les clés déclarées dans `src/quotes/forms.js` sont acceptées ; `nom` et `email` en plus.
 - Les clés et valeurs assimilables à des coordonnées de paiement (RIB, compte, carte, PIN, mobile money…) sont **rejetées à l'écriture** et jamais stockées ni transmises.
 - L'e-mail n'est exigé qu'à la complétion ; il sert uniquement à l'envoi du devis par l'équipe.
-- Le contenu intégral des réponses n'est **pas** envoyé dans la notification WhatsApp : la notification contient le résumé et l'ID ; le détail reste en base.
+- La notification WhatsApp est minimisée : ID du devis, service, nom et numéro de contact uniquement. Les réponses détaillées et l'e-mail restent dans SQLite et sont consultables par l'équipe via `node scripts/quotes.js show <id>`.
 
 ## Notifications équipe
 
-- `quote_submitted` → notification WhatsApp à `OWNER_PHONE` avec le résumé du dossier.
-- File persistante `notify_log` : états `pending → sending → sent | failed`, retry automatique toutes les 5 min (max 5 tentatives, fenêtre 48 h), récupération des envois interrompus au démarrage.
+- `quote_submitted` → notification WhatsApp à `OWNER_PHONE` avec un résumé minimisé (ID, service, nom et numéro du client).
+- File persistante `notify_log` : états `pending → sending → sent | failed`, retry automatique toutes les 5 min (max 5 tentatives, fenêtre 48 h). Chaque claim enregistre `sending_at` ; seuls les claims vieux de plus de 5 min sont récupérés, y compris après redémarrage.
 - Une même demande ne peut générer qu'**une** notification (`signature = quote:<id>`).
 - Les notifications « tarif à confirmer » (`commercial_notify`) sont dédupliquées sur 24 h par requête normalisée.
 - Limite connue : si Kapso accepte un message mais que la réponse réseau se perd, un retry peut produire un doublon côté WhatsApp — compromis at-least-once assumé ; la notification contient l'ID de demande.

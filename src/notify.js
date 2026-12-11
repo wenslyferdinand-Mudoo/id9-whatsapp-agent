@@ -6,7 +6,6 @@ import db from "./db.js";
 // Limite connue : si Kapso accepte le message mais que la réponse réseau est perdue
 // (timeout), un retry peut produire un doublon WhatsApp — compromis at-least-once assumé.
 
-const STALE_SENDING_MS = 5 * 60e3;
 const MAX_ATTEMPTS = 5;
 
 export const signatureFor = (kind, ...parts) =>
@@ -39,7 +38,7 @@ export function enqueueNotification({ phone, kind, signature, body }) {
 export function claimNotification(id) {
   return db
     .prepare(
-      `update notify_log set status='sending', attempts=attempts+1
+      `update notify_log set status='sending', attempts=attempts+1, sending_at=CURRENT_TIMESTAMP
        where id=? and status in ('pending','failed') returning *`
     )
     .get(id) ?? null;
@@ -47,18 +46,17 @@ export function claimNotification(id) {
 
 export function markNotification(id, ok, error = null) {
   if (ok) {
-    db.prepare("update notify_log set status='sent', sent_at=?, last_error=null where id=?").run(new Date().toISOString(), id);
+    db.prepare("update notify_log set status='sent', sent_at=?, sending_at=null, last_error=null where id=?").run(new Date().toISOString(), id);
   } else {
-    db.prepare("update notify_log set status='failed', last_error=? where id=?").run(String(error ?? "").slice(0, 200), id);
+    db.prepare("update notify_log set status='failed', sending_at=null, last_error=? where id=?").run(String(error ?? "").slice(0, 200), id);
   }
 }
 
 /** Remet en file les 'sending' orphelins (process interrompu entre claim et envoi). */
 export function recoverStaleSending() {
-  const cutoff = new Date(Date.now() - STALE_SENDING_MS).toISOString();
   return db
-    .prepare("update notify_log set status='failed', last_error='envoi interrompu' where status='sending' and created_at<?")
-    .run(cutoff).changes;
+    .prepare("update notify_log set status='failed', sending_at=null, last_error='envoi interrompu' where status='sending' and datetime(coalesce(sending_at, created_at)) < datetime('now', '-5 minutes')")
+    .run().changes;
 }
 
 /**

@@ -38,8 +38,10 @@ const P = (n) => `7000000000${n}`;
   assert.equal(r.ok, true);
   assert.equal(r.quote.status, "submitted");
   assert.match(r.summary, /Saveurs d'Haïti/);
-  assert.match(r.summary, /client@test\.ht/);
-  assert.ok(r.summary.includes("restaurant"));
+  assert.ok(r.summary.includes("+700000000001"));
+  assert.match(r.summary, /Demande de devis #/);
+  assert.ok(!r.summary.includes("client@test.ht"), "l'e-mail reste hors notification");
+  assert.ok(!r.summary.includes("restaurant") && !r.summary.includes("premium"), "les réponses détaillées restent hors notification");
 }
 
 // ---------- 2. Correction après confirmation -> invalidation ----------
@@ -191,6 +193,26 @@ const P = (n) => `7000000000${n}`;
   assert.equal(rowF2.attempts, 2);
   const count = db.prepare("select count(*) c from notify_log where signature=?").get(sigF).c;
   assert.equal(count, 1, "une seule ligne logique malgr échec + retry");
+
+  // claim récent : created_at ne pilote plus la récupération des envois interrompus.
+  const stalePhone = P("08-stale");
+  const queued = enqueueNotification({ phone: stalePhone, kind: "commercial_notify", signature: "stale-check", body: "stale check" });
+  assert.equal(queued, true);
+  const staleRow = db.prepare("select id from notify_log where signature='stale-check'").get();
+  assert.ok(claimNotification(staleRow.id), "notification réservée");
+  assert.equal(recoverStaleSending(), 0, "un claim récent ne doit pas être récupéré");
+  const sending = db.prepare("select sending_at,status from notify_log where id=?").get(staleRow.id);
+  assert.equal(sending.status, "sending");
+  assert.ok(sending.sending_at, "sending_at est renseigné au claim");
+  db.prepare("update notify_log set sending_at=datetime('now','-6 minutes') where id=?").run(staleRow.id);
+  assert.equal(recoverStaleSending(), 1, "un claim vieux de plus de cinq minutes est récupéré");
+  const recovered = db.prepare("select status,sending_at,last_error from notify_log where id=?").get(staleRow.id);
+  assert.equal(recovered.status, "failed");
+  assert.equal(recovered.sending_at, null);
+  assert.equal(recovered.last_error, "envoi interrompu");
+  assert.ok(claimNotification(staleRow.id), "une notification récupérée peut être retentée");
+  markNotification(staleRow.id, false, "échec simulé");
+  assert.equal(db.prepare("select sending_at from notify_log where id=?").get(staleRow.id).sending_at, null);
 
   // claim : une ligne sent n'est plus réservable
   assert.equal(claimNotification(rowF2.id), null);

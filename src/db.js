@@ -50,6 +50,7 @@ create table if not exists notify_log(
   attempts integer not null default 0,
   last_error text,
   created_at text default current_timestamp,
+  sending_at text,
   sent_at text
 );
 -- une notification quote_submitted par demande (signature = 'quote:'+id)
@@ -66,6 +67,12 @@ for (const [col, ddl] of [
 ]) {
   if (!apptCols.includes(col)) db.exec(ddl);
 }
+
+// Migration douce : horodatage du claim, distinct de la création de la notification.
+const notifyCols = db.prepare("pragma table_info(notify_log)").all().map((c) => c.name);
+if (!notifyCols.includes("sending_at")) db.exec("alter table notify_log add column sending_at text");
+// Accorder une fenêtre complète aux envois déjà en cours lors de cette migration.
+db.prepare("update notify_log set sending_at=current_timestamp where status='sending' and sending_at is null").run();
 
 export const mute = (phone, hours) =>
   db.prepare("insert into muted(phone,until_utc) values(?,?) on conflict(phone) do update set until_utc=excluded.until_utc")

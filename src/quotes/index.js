@@ -191,12 +191,11 @@ const publicQuote = (q) => q && {
 export const quoteSummary = (q) => {
   const fields = typeof q.fields === "string" ? JSON.parse(q.fields || "{}") : (q.fields ?? {});
   const form = FORMS[q.service];
-  const lines = [`Demande de devis #${q.id} — ${form?.label ?? q.service}`,
-    `Client : ${fields.nom ?? "?"} — ${q.phone} — ${q.email ?? "email manquant"}`];
-  for (const { key, label } of form?.fields ?? []) {
-    if (fields[key]) lines.push(`• ${label} : ${fields[key]}`);
-  }
-  return lines.join("\n");
+  return [
+    `Demande de devis #${q.id} — ${form?.label ?? q.service}`,
+    `Client : ${fields.nom ?? "?"} — +${q.phone}`,
+    `Détails : consulter la demande #${q.id} avec node scripts/quotes.js show ${q.id}.`,
+  ].join("\n");
 };
 
 // ---- côté équipe (CLI scripts/quotes.js) ----
