@@ -20,6 +20,16 @@ function signBody(body, secret = SECRET) {
   return crypto.createHmac("sha256", secret).update(body).digest("hex");
 }
 
+async function getPath(server, path) {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ hostname: "127.0.0.1", port: server.address().port, path }, (res) => {
+      res.resume();
+      res.on("end", () => resolve(res.statusCode));
+    });
+    req.on("error", reject);
+  });
+}
+
 async function postWebhook(server, payload, headers = {}, rawBody = JSON.stringify(payload)) {
   const body = rawBody;
   const options = {
@@ -166,6 +176,20 @@ async function testWebhookHTTP() {
   const drainJobs = async () => {
     await Promise.all(jobs.splice(0));
   };
+  assert.equal(await getPath(server, "/health"), 200, "liveness reste disponible");
+  assert.equal(await getPath(server, "/ready"), 200, "readiness confirme SQLite disponible");
+
+  const unavailableApp = createApp({ WEBHOOK_SECRET: SECRET, readyCheck: () => { throw new Error("synthetic database failure"); } });
+  const unavailableServer = http.createServer(unavailableApp);
+  await new Promise((resolve, reject) => {
+    unavailableServer.once("error", reject);
+    unavailableServer.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    assert.equal(await getPath(unavailableServer, "/ready"), 503, "readiness signale une base indisponible");
+  } finally {
+    await new Promise((resolve) => unavailableServer.close(resolve));
+  }
 
   try {
     const validPayload = makeMessage("http-1");

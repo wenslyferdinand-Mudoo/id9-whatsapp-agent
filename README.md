@@ -4,7 +4,7 @@ Un client écrit sur WhatsApp, l'IA (Gemini gratuit ou Claude) propose des crén
 Il liste et annule aussi les rendez-vous, et passe la main à l'équipe pour les prix, devis et plaintes.
 
 ## Fonctionnement
-- `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur)
+- `src/server.js` : webhook Kapso (signature HMAC, anti-doublons, consentement explicite par contact, file par client, anti-abus, repli en cas d'erreur) ; `/health` = liveness, `/ready` = disponibilité SQLite
 - `src/consent.js` : activation volontaire avec `ID9`, acceptation `OUI`, refus/arrêt `NON` ou `STOP` ; les contacts inactifs ne reçoivent aucune réponse automatique
 - `src/agent.js` : Gemini (palier gratuit) ou Claude + 5 outils (créneaux, réserver, lister, annuler, passer la main). Le numéro du client vient du serveur, jamais du modèle.
 - `src/booking.js` + `src/db.js` : SQLite, **double réservation impossible** (index unique)

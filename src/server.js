@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { handleMessage } from "./agent.js";
-import { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setContactStatus } from "./db.js";
+import db, { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setContactStatus } from "./db.js";
 import { resolveConsent } from "./consent.js";
 import { startReminders } from "./reminders.js";
 import { config as C } from "./config.js";
@@ -220,7 +220,17 @@ export function createApp(deps = {}) {
     verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); },
   }));
 
+  // Liveness reste indépendante de SQLite ; readiness vérifie uniquement que la base répond.
   app.get("/health", (_req, res) => res.send("ok"));
+  const readyCheck = deps.readyCheck ?? (() => db.prepare("select 1").get());
+  app.get("/ready", (_req, res) => {
+    try {
+      readyCheck();
+      return res.send("ready");
+    } catch {
+      return res.sendStatus(503);
+    }
+  });
 
   app.post("/webhook", (req, res) => {
     const signature = req.get("X-Webhook-Signature") ?? "";
