@@ -295,6 +295,10 @@ reset(geminiFail(429), {
 r = await say("50900000003");
 assert.equal(r.events.filter((event) => event.type === "booking").length, 1, "un seul événement de réservation est émis");
 assert.equal(listUpcoming("50900000003").length, 1, "une seule réservation est créée dans SQLite");
+const schemaTools = callsTo("groq")[1].body.tools;
+const bookingSchema = schemaTools.find((tool) => tool.function.name === "book_appointment").function.parameters;
+assert.ok(new RegExp(bookingSchema.properties.time.pattern).test("10:00"), "le schéma fournisseur accepte une heure HH:mm");
+assert.ok(!new RegExp(bookingSchema.properties.time.pattern).test("10-00"), "le schéma fournisseur rejette une heure mal formée");
 const multiResults = callsTo("groq")[1].body.messages.filter((message) => message.role === "tool");
 assert.equal(multiResults.length, 2);
 assert.match(multiResults.find((message) => message.tool_call_id === "book-two").content, /Une seule mutation métier/);

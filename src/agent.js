@@ -74,7 +74,7 @@ const tools = [
         name: { type: "string", minLength: 1, maxLength: 100 },
         service_id: { type: "string", enum: C.services.map((s) => s.id) },
         date: { type: "string", pattern: "^\\d{4}-\d{2}-\d{2}$", description: "AAAA-MM-JJ" },
-        time: { type: "string", pattern: "^(?:[01]\d|2[0-3]):[0-5]\d$", description: "HH:mm, un créneau renvoyé par get_available_slots" },
+        time: { type: "string", pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d$", description: "HH:mm, un créneau renvoyé par get_available_slots" },
       },
       required: ["name", "service_id", "date", "time"],
       additionalProperties: false,
