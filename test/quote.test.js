@@ -419,7 +419,9 @@ const P = (n) => `7000000000${n}`;
   startQuote({ phone: phone2, serviceId: "web" });
   updateQuote({ phone: phone2, fields: { nom: "Client C", email: "c@test.ht" } });
   assert.equal(cancelQuote({ phone: phone2 }).ok, true);
-  const sc = submitQuote({ phone2 });
+  const cancelledRow = listQuotes({}).find((q) => q.phone === phone2);
+  assert.equal(cancelledRow?.status, "cancelled", "le devis de phone2 existe bien et est annulé");
+  const sc = submitQuote({ phone: phone2 });
   assert.equal(sc.ok, undefined, "un devis annulé jamais soumis n'est pas idempotent");
   assert.match(sc.error, /aucune demande/i);
 }
