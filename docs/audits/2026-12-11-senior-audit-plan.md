@@ -43,7 +43,13 @@
 | A-022 | Faible | VÉRIFIÉ — `.github/workflows/test.yml` | Actions référencées par tags majeurs, pas par SHA immuable ; permissions de workflow limitées à lecture. | Risque de chaîne d'approvisionnement à arbitrer ; aucune modification urgente sans politique de pinning. |
 | A-023 | Moyenne | VÉRIFIÉ — `src/booking.js:57-75` | Limite de deux RDV contrôlée par lecture puis insertion, sans transaction englobante ; la sérialisation n'est que par instance/processus. | Test de concurrence et stratégie multi-instance à définir. |
 | A-024 | Moyenne | VÉRIFIÉ — `src/server.js:95-100,241-249` | Files par numéro uniquement en mémoire et aucune limite globale de jobs/numéros en attente ; les messages pré-consentement entrent aussi dans la file. | BLOQUÉ avec A-010 ; limiter sans perdre les messages exige une file durable. |
-| A-025 | À confirmer | NON VALIDÉ — aucun audit de vulnérabilités disponible dans le workflow | Aucun `npm audit`/SBOM n'est exécuté dans la CI ; les versions verrouillées ont été inventoriées mais non auditées contre une base CVE à jour. | Audit dépendances séparé ; ne pas déclarer les dépendances sûres. |
+| A-025 | À confirmer | VÉRIFIÉ — logs CI #48722330198 | `npm ci` a affiché « found 0 vulnerabilities » pour 77 paquets ; aucun job `npm audit`/SBOM dédié ni scan indépendant n'est configuré. | Conserver le résultat observé, prévoir un audit explicite périodique. |
+
+| A-026 | Moyenne | VÉRIFIÉ — `src/server.js:264-270`, `.env.example` | Le démarrage n'acceptait que Gemini/Claude alors que `LLM_PROVIDER` documente aussi Groq/OpenRouter/OpenAI. | Corrigé : toute clé IA supportée suffit ; test de démarrage Groq seul. |
+| A-027 | À confirmer | VÉRIFIÉ — `src/config.js:10` | Un numéro de l'agence est codé en dur dans la configuration publique. Le fait qu'il soit personnel/privé n'est pas établi. | Décision : confirmer qu'il s'agit d'un numéro public d'entreprise ou le déplacer en variable d'environnement. |
+| A-028 | Moyenne | VÉRIFIÉ — `src/reminders.js:56-83` | Les cycles de rappels pouvaient se chevaucher dans une instance. | Corrigé par un verrou single-flight local et test concurrent. |
+| A-029 | Élevée | VÉRIFIÉ — `src/agent.js:57-108,176-203` | Les schémas et validations serveur n'imposaient pas de types/formats stricts ni le rejet des propriétés supplémentaires. | Corrigé : validation serveur stricte ; tests d'arguments malformés. |
+| A-030 | Élevée | VÉRIFIÉ — `src/agent.js:205-240` | Plusieurs mutations métier d'une même réponse LLM pouvaient être exécutées. | Corrigé : une mutation par tour ; test de deux réservations simultanées. |
 
 ## 3. Hypothèses H1–H13
 
@@ -100,3 +106,63 @@
 4. Confirmation métier reposant principalement sur le LLM (A-015/A-016).
 5. Routage du numéro professionnel et BSUID non validés (A-007/A-012/A-021).
 6. Exploitation, sauvegarde et arrêt non démontrés (A-006).
+
+
+## 8. Résultats d'implémentation et preuves
+
+### Corrections appliquées
+
+| Constat | Correction | Commit(s) | Test / preuve |
+|---|---|---|---|
+| A-001 | Rapport courant anonymisé ; l'historique Git n'a pas été réécrit. | `36c06cdf` | `test/repository-hygiene.test.js` |
+| A-002 | Transcription audio `message.kapso.transcript.text` et réponses contrôlées pour médias sans texte ; réponses interactives textuelles reconnues. | `55e59304`, `2a72c63f` | `test/server.test.js`, `test/consent.test.js` |
+| A-005 | Fournisseur réellement gagnant retourné et journalisé sans numéro/texte client. | `29e3382b` | `test/provider-trace.test.js` |
+| A-008 | BOM retirés et mojibake corrigé dans les tests agent/Gemini. | `36c06cdf`, `5e8c6f61` | `test/repository-hygiene.test.js` |
+| A-009 | Limiteur glissant extrait dans un module borné à 10 000 numéros ; nettoyage amorti tous les 128 appels, refus en mode fermé à capacité. | `40d034c5`, `ab3736ec` | `test/rate-limit.test.js` |
+| A-013 | Commentaire `.env.example` aligné sur Kapso ; README précise les fournisseurs principaux configurables. | `36c06cdf`, `196a6566` | `test/repository-hygiene.test.js` |
+| A-015 | Schémas stricts, rejet des propriétés inconnues, types/longueurs/date/heure/ID validés côté serveur. | `3856cb5e`, `3c400b84`, `b2ca335e` | `test/providers.test.js` |
+| A-016 | Une seule mutation métier autorisée par tour LLM. | `42b4ce5f`, `361028db` | `test/providers.test.js` |
+| A-017/A-028 | Verrou single-flight contre le chevauchement des ticks de rappels dans une instance. | `8d2cb3de`, `614c219c` | `test/reminder-single-flight.test.js` |
+| A-026 | Validation de démarrage accepte toute clé fournisseur prise en charge. | `ae031619`, `04f3fbbc` | `test/provider-config.test.js` |
+
+### CI observée
+
+- Baseline master : [run #50](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48686226781), SUCCESS sur `4af9702`.
+- Branche PR #25 : [run #48722330198](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48722330198), SUCCESS sur `196a656664f7650a0cab9f428432b0412def3977`.
+- Runner : Node.js 22.23.5, npm 10.9.9 ; `npm ci` a installé 76 paquets et indiqué 0 vulnérabilité sur 77 paquets audités.
+- `npm test` exécute 14 fichiers de test ; toutes les étapes du job CI observé sont PASS.
+- L'exécution locale n'a pas été réalisée ; la preuve d'exécution est GitHub Actions.
+
+### Échecs CI intermédiaires corrigés
+
+- Run #48721905504 : assertion de test trop stricte sur le message d'erreur de validation d'un motif vide.
+- Run #48722067545 : le test d'hygiène a révélé deux séquences mojibakées restantes dans `test/gemini.test.js`.
+- Run #48722263635 : le test de démarrage a révélé une référence `PROVIDERS` non définie dans `src/server.js`.
+- Corrections publiées ensuite ; run #48722330198 PASS. Aucun échec n'a été masqué.
+
+## 9. Statut final des constats
+
+- **TERMINÉ sur cette branche** : A-001 (fichier courant seulement), A-002, A-005, A-008, A-009, A-013, A-015 (validation d'arguments), A-016 (mutation unique), A-017/A-028, A-026.
+- **BLOQUÉ** : A-003, A-006, A-010, A-011, A-012, A-014, A-021, A-024. Ils exigent une architecture durable inbox/outbox, des preuves Kapso ou une validation du routage ; un retry mémoire serait dangereux.
+- **DÉCISION** : A-004/A-018 (rétention et effacement), A-007 (BSUID), A-019 (Node >=20.6 vs better-sqlite3 >=22), A-027 (nature publique/privée du numéro de configuration), confirmation serveur des réservations/annulations et réécriture historique Git.
+- **À VÉRIFIER** : A-020 (/health readiness), A-022 (pinning des actions), A-023 (concurrence hors instance unique), A-025 (audit CVE indépendant).
+
+## 10. Limites et risques résiduels
+
+- Le rapport a été anonymisé dans le HEAD de la branche ; le commit historique `05b6f582bd61f08528e9c332dd90a65745917205` conserve l'ancienne version. Pas de réécriture d'historique sans autorisation.
+- L'ACK webhook précède toujours la persistance ; `seen` précède toujours le traitement. Perte après crash toujours possible.
+- Les envois client/owner ne disposent toujours pas d'outbox/retry durable ; les demandes de relais ne sont pas persistées.
+- STOP/NON ne supprime toujours pas l'historique ; aucune commande EFFACER n'est implémentée. Aucun choix de rétention n'a été présumé.
+- La confirmation de réservation/annulation demeure principalement une instruction au LLM ; la barrière serveur explicite n'est pas implémentée.
+- Aucun test réel Kapso/WhatsApp, aucun statut de livraison, aucun test Docker/hébergement/restauration ou Windows.
+- Le numéro configuré dans `src/config.js` est déclaré comme numéro de l'agence ; sa nature personnelle ou publique doit être confirmée par Wensly.
+- Le résultat « 0 vulnérabilité » est celui affiché par `npm ci` dans ce run ; ce n'est pas un audit de sécurité exhaustif ni une garantie future.
+
+## 11. Recommandation
+
+Ne pas fusionner cette PR avant :
+1. décision sur STOP/EFFACER/rétention et confirmation serveur des rendez-vous ;
+2. conception et tests d'une file durable inbox/outbox pour messages et handoff ;
+3. validation du routage multi-numéro et BSUID sur des payloads réels Kapso ;
+4. décision de compatibilité Node et validation de sauvegarde/restauration ;
+5. recette réelle WhatsApp/Kapso et revue finale de la PR.

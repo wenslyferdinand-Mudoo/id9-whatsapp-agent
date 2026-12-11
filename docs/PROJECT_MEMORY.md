@@ -285,6 +285,7 @@ Statuts autorisés : **À FAIRE**, **EN COURS**, **BLOQUÉ**, **À VÉRIFIER**, 
 | Date | Mise à jour | Preuve / source |
 |---|---|---|
 | 2026-12-10 | Création de la mémoire centrale ; inventaire master, PR #10/#19, issues #11–#22, décisions Kapso et rapports de session consignés. | Dépôt GitHub consulté ; README, package.json, config, PR et issues ; conversations du projet |
+| 2026-12-11 | Audit senior master @ `4af9702` ; PR brouillon #25 créée depuis master ; corrections de confidentialité documentaire, médias/transcriptions, limiteur mémoire, validation outils, traçabilité IA, rappels et configuration fournisseurs. Les risques inbox/outbox, STOP/rétention, routage réel et exploitation restent non validés. | [PR #25](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/pull/25) ; master CI [run #50](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48686226781) SUCCESS ; branche CI [run #48722330198](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48722330198) SUCCESS ; rapport `docs/audits/2026-12-11-senior-audit-plan.md` |
 
 **Limite d'automatisation :** cette procédure est un engagement de travail pour les sessions auxquelles l'assistant participe. Elle ne garantit pas une synchronisation automatique des conversations auxquelles il n'a pas accès. Une automatisation GitHub supplémentaire nécessiterait une conception et une autorisation séparées.
 
