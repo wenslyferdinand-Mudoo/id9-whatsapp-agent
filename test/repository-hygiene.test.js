@@ -22,6 +22,6 @@ const readme = readFileSync("README.md", "utf8");
 assert.match(readme, /GROQ_API_KEY/);
 assert.match(readme, /LLM_PROVIDER=groq/);
 const workflow = readFileSync(".github/workflows/test.yml", "utf8");
-assert.match(workflow, /actions\\/checkout@[a-f0-9]{40}/);
-assert.match(workflow, /actions\\/setup-node@[a-f0-9]{40}/);
+assert.match(workflow, /actions\/checkout@[a-f0-9]{40}/);
+assert.match(workflow, /actions\/setup-node@[a-f0-9]{40}/);
 console.log("OK : hygiène documentaire, encodage et anonymisation");
