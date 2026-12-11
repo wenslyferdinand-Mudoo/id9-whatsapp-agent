@@ -7,6 +7,7 @@ import { seen, isMuted, unmute, getSetting, setSetting, getContactStatus, setCon
 import { resolveConsent } from "./consent.js";
 import { startReminders } from "./reminders.js";
 import { config as C } from "./config.js";
+import { createRateLimiter } from "./rate-limit.js";
 
 const { KAPSO_API_KEY, PHONE_NUMBER_ID, WEBHOOK_SECRET, OWNER_PHONE, PORT = 3000 } = process.env;
 
@@ -82,15 +83,7 @@ async function notifyOwner(phone, events) {
   }
 }
 
-const hits = new Map();
-function rate(phone) {
-  const { max, windowMinutes } = C.rateLimit;
-  const since = Date.now() - windowMinutes * 60e3;
-  const list = (hits.get(phone) ?? []).filter((timestamp) => timestamp > since);
-  list.push(Date.now());
-  hits.set(phone, list);
-  return list.length <= max ? "ok" : list.length === max + 1 ? "warn" : "drop";
-}
+const rate = createRateLimiter(C.rateLimit);
 
 const queues = new Map();
 const enqueue = (phone, job) => {
