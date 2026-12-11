@@ -337,6 +337,17 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 
 
 ## 14. Reprise ChatGPT après épuisement du quota Devin — 11 décembre 2026
+### Audit en lecture seule de PR #28 — 11 décembre 2026
+
+- PR #28 relue sur son diff exact : uniquement deux modifications de filtres dans `.github/workflows/test.yml` ; pas de modification de permissions, secrets, actions, commandes ou étapes d'exécution.
+- Le filtre `pull_request.branches` ajoute explicitement `integration/consolidation` ; le filtre `push.branches` ajoute `integration/**`. Les motifs sont conformes au besoin et aux règles de filtrage de GitHub Actions.
+- Le job reste limité à checkout, setup Node 22, `npm ci`, `npm test`. Permissions explicites : `contents: read`.
+- Run #127, ID `48855681310` : job `test` SUCCESS ; toutes les étapes, y compris `npm ci` et `npm test`, terminées avec succès.
+- PR #28 : ouverte, non fusionnée, `mergeable=true`, un commit, un fichier modifié, aucune revue GitHub enregistrée.
+- Verdict technique : **APPROUVÉE POUR FUSION, SOUS RÉSERVE DE L'AUTORISATION DU PROPRIÉTAIRE**. La fusion n'a pas été effectuée.
+- Limite après fusion : vérifier qu'un événement `pull_request` est bien déclenché pour PR #27 et qu'il teste le merge result. Le succès du push de PR #28 ne prouve pas encore le déclenchement du workflow sur PR #27.
+- Source documentaire GitHub : [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) et [Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax).
+
 ### Actions GitHub effectuées
 
 - Audit de PR #27 : ouverte, non fusionnée, `mergeable=true`. Source `fix/quote-hardening` @ `7e64ecb758b7742927f004f6e97c7c1457d5d430`, cible `integration/consolidation` @ `3ca2d9700687e06a66e81b9358443bab2b433019`.
