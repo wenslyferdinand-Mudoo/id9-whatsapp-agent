@@ -424,6 +424,25 @@ const P = (n) => `7000000000${n}`;
   const sc = submitQuote({ phone: phone2 });
   assert.equal(sc.ok, undefined, "un devis annulé jamais soumis n'est pas idempotent");
   assert.match(sc.error, /aucune demande/i);
+
+  // Une demande annulée plus récente doit primer sur un ancien devis déjà transmis.
+  const phone3 = P("14c");
+  startQuote({ phone: phone3, serviceId: "web" });
+  updateQuote({ phone: phone3, fields: { nom: "Client Historique", email: "historique@test.ht", objectif: "site vitrine" } });
+  saveHistory(phone3, [{ role: "user", content: "oui" }]);
+  assert.equal(confirmQuote({ phone: phone3 }).ok, true);
+  const previous = submitQuote({ phone: phone3 });
+  assert.equal(previous.ok, true);
+  assert.equal(getQuoteById(previous.quote.id).status, "submitted");
+
+  startQuote({ phone: phone3, serviceId: "web" });
+  updateQuote({ phone: phone3, fields: { nom: "Nouveau Dossier", email: "nouveau@test.ht" } });
+  assert.equal(cancelQuote({ phone: phone3 }).ok, true);
+  const latest = listQuotes({}).find((q) => q.phone === phone3);
+  assert.equal(latest?.status, "cancelled");
+  const afterCancel = submitQuote({ phone: phone3 });
+  assert.equal(afterCancel.ok, undefined, "une demande annulée récente ne doit pas réutiliser un ancien devis transmis");
+  assert.match(afterCancel.error, /aucune demande/i);
 }
 
 console.log("OK : demandes de devis, confirmations versionnées, notifications fiables, unclear/streak, non-régression");
