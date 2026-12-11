@@ -24,6 +24,38 @@ create table if not exists contact_consent(
 );
 create table if not exists seen_messages(wa_id text primary key, created_at text default current_timestamp);
 create table if not exists history(phone text primary key, json text not null, updated_at text default current_timestamp);
+create table if not exists quote_requests(
+  id integer primary key autoincrement,
+  phone text not null,
+  service text not null,
+  status text not null default 'collecting',
+  fields json not null default '{}',
+  email text,
+  fields_version integer not null default 0,
+  confirmed_version integer,
+  confirmed_at text,
+  created_at text default current_timestamp,
+  updated_at text default current_timestamp,
+  submitted_at text
+);
+-- une seule demande active (collecting ou completed) par client
+create unique index if not exists uniq_active_quote on quote_requests(phone) where status in ('collecting','completed');
+create table if not exists notify_log(
+  id integer primary key autoincrement,
+  phone text not null,
+  kind text not null,
+  signature text not null,
+  body text not null,
+  status text not null default 'pending',
+  attempts integer not null default 0,
+  last_error text,
+  created_at text default current_timestamp,
+  sending_at text,
+  sent_at text
+);
+-- une notification quote_submitted par demande (signature = 'quote:'+id)
+create unique index if not exists uniq_quote_notif on notify_log(kind, signature) where kind='quote_submitted';
+create index if not exists idx_notify_pending on notify_log(status, created_at);
 `);
 
 // migrations douces pour une base créée avant les rappels (colonnes ajoutées sans perte)
@@ -35,6 +67,12 @@ for (const [col, ddl] of [
 ]) {
   if (!apptCols.includes(col)) db.exec(ddl);
 }
+
+// Migration douce : horodatage du claim, distinct de la création de la notification.
+const notifyCols = db.prepare("pragma table_info(notify_log)").all().map((c) => c.name);
+if (!notifyCols.includes("sending_at")) db.exec("alter table notify_log add column sending_at text");
+// Accorder une fenêtre complète aux envois déjà en cours lors de cette migration.
+db.prepare("update notify_log set sending_at=current_timestamp where status='sending' and sending_at is null").run();
 
 export const mute = (phone, hours) =>
   db.prepare("insert into muted(phone,until_utc) values(?,?) on conflict(phone) do update set until_utc=excluded.until_utc")
@@ -48,8 +86,15 @@ export const isMuted = (phone) => {
 export const seen = (id) =>
   db.prepare("insert or ignore into seen_messages(wa_id) values (?)").run(id).changes === 0;
 
+// Le contexte conversationnel fourni au LLM expire après 24 h d'inactivité.
+// La ligne history est CONSERVÉE en base (données commerciales intactes) :
+// seul le contenu n'est plus injecté dans les prompts, ce qui empêche la
+// réutilisation d'anciens créneaux/devis devenus obsolètes.
+const HISTORY_TTL_HOURS = 24;
 export const loadHistory = (phone) => {
-  const r = db.prepare("select json from history where phone=?").get(phone);
+  const r = db
+    .prepare("select json from history where phone=? and updated_at > datetime('now', ?)")
+    .get(phone, `-${HISTORY_TTL_HOURS} hours`);
   return r ? JSON.parse(r.json) : [];
 };
 export const saveHistory = (phone, msgs) =>
