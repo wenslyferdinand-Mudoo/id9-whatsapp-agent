@@ -135,7 +135,7 @@
 - Branche PR #25 : [run PR #48723342816](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723342816) et [run push #48723336416](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723336416), SUCCESS sur `651d7ae95cc98f1ffc02592256dd007e2253d31d`.
 - Runner : Node.js 22.23.5, npm 10.9.9 ; `npm ci` a installé 76 paquets et indiqué 0 vulnérabilité sur 77 paquets audités.
 - `npm test` exécute 14 fichiers de test ; toutes les étapes du job CI final sont PASS.
-- Le HEAD du code applicatif validé est `651d7ae95cc98f1ffc02592256dd007e2253d31d` ; un commit documentaire de clôture suit cette validation.
+- Le HEAD du code applicatif validé est `651d7ae95cc98f1ffc02592256dd007e2253d31d` ; le commit documentaire de clôture est `47e9b9856f456f618884281e7baabf508e3ac92b` (rapport/mémoire uniquement).
 - L'exécution locale n'a pas été réalisée ; la preuve d'exécution est GitHub Actions.
 
 ### Échecs CI intermédiaires corrigés
@@ -150,10 +150,10 @@
 
 ## 9. Statut final des constats
 
-- **TERMINÉ sur cette branche** : A-001 (fichier courant seulement), A-002, A-005, A-008, A-009, A-013, A-015 (validation d'arguments), A-016 (mutation unique), A-017/A-028, A-020, A-022, A-026.
-- **BLOQUÉ** : A-003, A-006, A-010, A-011, A-012, A-014, A-021, A-024. Ils exigent une architecture durable inbox/outbox, des preuves Kapso ou une validation du routage ; un retry mémoire serait dangereux.
+- **TERMINÉ sur cette branche** : A-001 (fichier courant seulement), A-002, A-005, A-008, A-009, A-013, A-015 (validation d'arguments), A-016 (mutation unique), A-017/A-028, A-020 (/ready SQLite), A-022 (actions SHA/v5 Node24), A-026, A-032.
+- **BLOQUÉ** : A-003, A-006, A-010, A-011, A-012, A-014, A-021, A-024, A-031. Ils exigent une architecture durable inbox/outbox, des preuves Kapso, une validation du routage ou une confirmation sur les logs ; un retry mémoire serait dangereux.
 - **DÉCISION** : A-004/A-018 (rétention et effacement), A-007 (BSUID), A-019 (Node >=20.6 vs better-sqlite3 >=22), A-027 (nature publique/privée du numéro de configuration), confirmation serveur des réservations/annulations et réécriture historique Git.
-- **À VÉRIFIER** : A-020 (/health readiness), A-022 (pinning des actions), A-023 (concurrence hors instance unique), A-025 (audit CVE indépendant).
+- **À VÉRIFIER** : A-023 (concurrence hors instance unique), A-025 (audit CVE indépendant).
 
 ## 10. Limites et risques résiduels
 
