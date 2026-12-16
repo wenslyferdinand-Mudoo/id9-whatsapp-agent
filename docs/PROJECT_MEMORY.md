@@ -201,6 +201,16 @@ Le travail récent porte sur la configuration d'un workflow Kapso :
 
 **Risque d'idempotence :** ne pas faire traiter le même message entrant à la fois par l'ancien webhook et par un nouveau workflow sans mécanisme anti-doublon commun et vérifié.
 
+### Durcissement du cycle de devis — ID9-QUOTE-HARDENING-01 (11 décembre 2026)
+
+- **Contexte** : audit ID9-GIT-CONSOLIDATION-05 sur `integration/consolidation` @ `3ca2d97` ; anomalies A-05 et A-06 corrigées sur `fix/quote-hardening`, branche publiée sur GitHub. La PR [#27](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/pull/27) est ouverte vers `integration/consolidation` ; aucune fusion ni aucun déploiement.
+- **A-05 corrigée** : `updateQuote` (`src/quotes/index.js`) acceptait `fields: {}` ou des valeurs entièrement rejetées par sanitization, ce qui incrémentait `fields_version` et réinitialisait `confirmed_version`. Désormais : les valeurs vides après sanitization sont ignorées, et si le patch fusionné est identique aux champs stockés et à l'e-mail, la fonction retourne `{ ok: true, unchanged: true }` sans écriture — `fields_version`, `confirmed_version` et `updated_at` préservés. Les vraies modifications invalident toujours la confirmation.
+- **A-06 corrigée** : `submitQuote` ne reconnaissait l'idempotence que pour `status='submitted'`. La recherche « already » couvre désormais `submitted`, `quote_in_progress` et `quote_sent` ; `cancelled` et les brouillons jamais soumis conservent leurs règles (erreur métier). Aucun nouveau devis, aucune transition régressée, aucune notification dupliquée (l'event `quote_submitted` exige `!r.already`).
+- **Tests** : sections 13 et 14 ajoutées à `test/quote.test.js` (no-op, valeurs rejetées, valeurs identiques, invalidation sur vraie modification ; double submit, post-`quote_in_progress`, post-`quote_sent`, devis annulé). `npm test` complet : 19/19 suites PASS sous Node v22.23.5 ; `node --check` et `git diff --check` propres.
+- **Fichiers modifiés** : `src/quotes/index.js`, `test/quote.test.js`, `docs/PROJECT_MEMORY.md`.
+- **Risques résiduels** : A-01/A-02/A-03 de l'audit (envois non durables, ACK avant persistance) restent ouverts — relevant de la phase Inbox/Outbox ; concurrence multi-processus non applicable (SQLite synchrone mono-instance).
+- **État Git** : commit initial `cf2e1ac` publié sur `origin/fix/quote-hardening` ; PR #27 ouverte vers `integration/consolidation`. Les corrections de test et de mémoire de la tâche ID9-PR27-FIX-01 sont publiées dans un commit ultérieur sur cette même branche. Aucun merge ni déploiement ; `master` et `integration/consolidation` ne sont pas modifiés par cette PR.
+
 ## 7. Décisions d'architecture et principes retenus
 
 1. Le backend Node.js demeure l'autorité métier ; Kapso est la couche d'orchestration WhatsApp.
@@ -285,6 +295,8 @@ Statuts autorisés : **À FAIRE**, **EN COURS**, **BLOQUÉ**, **À VÉRIFIER**, 
 | Date | Mise à jour | Preuve / source |
 |---|---|---|
 | 2026-12-10 | Création de la mémoire centrale ; inventaire master, PR #10/#19, issues #11–#22, décisions Kapso et rapports de session consignés. | Dépôt GitHub consulté ; README, package.json, config, PR et issues ; conversations du projet |
+| 2026-12-11 | ID9-PR27-FIX-01 : test du devis annulé corrigé pour utiliser explicitement `phone2`, avec assertion préalable sur le statut `cancelled` ; mémoire actualisée pour refléter la publication et la PR #27. Corrections locales validées selon le rapport Devin ; publication GitHub effectuée ensuite. | Rapport ID9-PR27-FIX-01 ; commit GitHub sur `fix/quote-hardening` ; PR #27 |
+| 2026-12-11 | ID9-QUOTE-HARDENING-01 : correction A-05 (patch devis vide n'invalide plus la confirmation) et A-06 (submit idempotent sur `quote_in_progress`/`quote_sent`) sur `fix/quote-hardening` ; 19/19 suites PASS sous Node 22. | `src/quotes/index.js`, `test/quote.test.js` ; audit ID9-GIT-CONSOLIDATION-05 |
 | 2026-12-11 | Audit senior master @ `4af9702` ; PR brouillon #25 créée depuis master ; corrections de confidentialité documentaire, médias/transcriptions, limiteur mémoire, validation outils, traçabilité IA, rappels, configuration fournisseurs, readiness SQLite et pinning des actions CI. Les risques inbox/outbox, STOP/rétention, routage réel et exploitation restent non validés. | [PR #25](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/pull/25) ; master CI [run #50](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48686226781) SUCCESS ; branche CI [run PR #48723342816](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723342816) et [run push #48723336416](https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/48723336416) SUCCESS sur `651d7ae` ; rapport `docs/audits/2026-12-11-senior-audit-plan.md` |
 
 **Limite d'automatisation :** cette procédure est un engagement de travail pour les sessions auxquelles l'assistant participe. Elle ne garantit pas une synchronisation automatique des conversations auxquelles il n'a pas accès. Une automatisation GitHub supplémentaire nécessiterait une conception et une autorisation séparées.
