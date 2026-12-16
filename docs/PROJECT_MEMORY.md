@@ -297,7 +297,6 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 ## 13. État courant — intégration PR #27 (11 décembre 2026)
 
 ### PR et références Git
-
 - PR #27 : fix(quotes): harden no-op updates and duplicate submissions.
 - Source : fix/quote-hardening @ b358528e7a769041e244aa06c874adae98fb006a.
 - Cible : integration/consolidation @ 3ca2d9700687e06a66e81b9358443bab2b433019.
@@ -517,7 +516,6 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 - Aucun outil GitHub disponible dans cette session ne permet de lancer directement `workflow_dispatch` ou de créer un événement `pull_request` sans modifier l'état distant. Aucun test local n'a été exécuté par ChatGPT.
 - Ne pas créer de branche temporaire, modifier la PR, mettre à jour la source, fermer/réouvrir la PR, fusionner ou déployer sans autorisation adaptée.
 - Prochaine étape sûre : actualiser le corps de PR #27 pour corriger les références obsolètes, puis réaliser une simulation de merge sans commit dans un clone local propre et exécuter `npm ci` + `npm test`. Le contrôle du working tree local doit précéder toute opération locale.
-
 **PR #27 : À VÉRIFIER — audit statique favorable ; CI source et cible PASS, mais CI du merge result absente.**
 **Aucun changement de code, branche, PR, merge ou déploiement effectué dans cette intervention.**
 
@@ -668,3 +666,25 @@ Comparaison de PR #27 et PR #29 contre le même HEAD cible : exactement les mêm
 - Seule la branche `ci-check/pr27-7e64ecb` est autorisée à être supprimée. Aucune autre branche ne doit être touchée.
 - PR #27, `fix/quote-hardening`, `integration/consolidation` et le workflow ne sont pas modifiés par cette validation.
 - Toute fusion de PR #27 nécessite un GO séparé.
+
+## 23. Règle permanente de préservation des validations — 16 décembre 2026
+
+### Décision
+
+À chaque intervention, audit, correction ou suivi, préserver les validations déjà acquises et concentrer le travail sur les éléments qui restent à valider ou à intégrer.
+
+1. **Tests verts préservés :** lorsqu'un test est réussi, entièrement vert et toujours pertinent pour le code et le périmètre concernés, ne pas modifier ce test, son implémentation, sa configuration ni le résultat acquis sans anomalie démontrée, régression constatée ou justification technique précise. Toute modification nécessaire doit être limitée et accompagnée d'une raison documentée.
+2. **Cases cochées préservées :** toute case de checklist déjà cochée/validée reste cochée. Ne pas la décocher ni la requalifier en tâche à refaire, sauf preuve qu'elle est devenue invalide ou qu'une modification ultérieure a affecté son périmètre.
+3. **Travail ciblé :** prioriser les éléments non validés, non intégrés, échoués, bloqués ou à vérifier. Ne pas refaire inutilement un travail dont la preuve reste valide.
+4. **Suivis actualisés systématiquement :** après chaque intervention substantielle, mettre à jour les issues, tableaux de suivi, checklists et cette mémoire lorsque pertinente : statut, preuve, commit/PR, run CI, date de contrôle, limites et prochaine action.
+5. **Statuts distincts :** ne pas confondre test réussi, validation fonctionnelle, revue approuvée, intégration/merge et fonctionnement réel en production. Une case ne peut être cochée que si son critère d'acceptation est réellement satisfait par une preuve identifiable.
+6. **Invalidation contrôlée :** si un changement de code, de dépendance, de configuration ou de périmètre rend une validation antérieure obsolète, expliquer précisément pourquoi, identifier les validations affectées et ne rouvrir que celles-ci. Conserver l'historique de la validation précédente.
+
+### Application obligatoire aux prochaines interventions
+
+- Avant toute modification, relever les tests et cases déjà verts/cochés dans le périmètre.
+- Établir une liste séparée des éléments restant à faire.
+- Éviter les changements sur les zones déjà validées.
+- Après intervention, actualiser les suivis et ne modifier que les statuts justifiés par les nouvelles preuves.
+
+**Statut : DÉCISION — règle permanente de gouvernance du projet.**
