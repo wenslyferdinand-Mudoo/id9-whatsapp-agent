@@ -520,3 +520,11 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 
 **PR #27 : À VÉRIFIER — audit statique favorable ; CI source et cible PASS, mais CI du merge result absente.**
 **Aucun changement de code, branche, PR, merge ou déploiement effectué dans cette intervention.**
+
+
+### Complément — description PR #27 actualisée — 16 décembre 2026
+
+- Le corps de PR #27 a été actualisé via GitHub pour remplacer les informations obsolètes sur PR #28 et l'ancien HEAD cible.
+- La description distingue explicitement les Runs #130 (push sur la source) et #131 (push sur la cible) d'une CI sur merge result ; elle conserve la décision PR #27 « À VÉRIFIER » et les limites de validation.
+- Après mise à jour, GitHub confirme que PR #27 reste OPEN, non fusionnée, cible `integration/consolidation`, source HEAD inchangé `7e64ecb758b7742927f004f6e97c7c1457d5d430`, et `mergeable=true`.
+- Aucun fichier applicatif, branche applicative, workflow, statut de PR, merge ou déploiement n'a été modifié.
