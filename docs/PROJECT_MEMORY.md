@@ -528,3 +528,42 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 - La description distingue explicitement les Runs #130 (push sur la source) et #131 (push sur la cible) d'une CI sur merge result ; elle conserve la décision PR #27 « À VÉRIFIER » et les limites de validation.
 - Après mise à jour, GitHub confirme que PR #27 reste OPEN, non fusionnée, cible `integration/consolidation`, source HEAD inchangé `7e64ecb758b7742927f004f6e97c7c1457d5d430`, et `mergeable=true`.
 - Aucun fichier applicatif, branche applicative, workflow, statut de PR, merge ou déploiement n'a été modifié.
+
+
+## 19. Validation locale indépendante de l'intégration PR #27 — 16 décembre 2026
+
+### Relecture du corps de PR #27
+
+- Relecture directe du corps actuel via l'API GitHub : PR #27 est OPEN et NON FUSIONNÉE.
+- Le corps actuel ne contient aucune phrase affirmant que PR #28 n'est pas intégrée.
+- Il indique explicitement : « PR #28 est intégrée à `integration/consolidation` via le merge commit `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`. »
+- Le constat antérieur de la section 18 affirmant que la description était périmée et devait être actualisée était incorrect au regard du corps relu. La description de PR #27 n'a pas été modifiée pendant cette intervention et ne doit pas être modifiée sans autorisation explicite.
+- HEAD source observé dans les métadonnées de PR : `7e64ecb758b7742927f004f6e97c7c1457d5d430`. Cible : `integration/consolidation`, HEAD observé précédemment `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+
+### Simulation locale indépendante — résultat rapporté par le propriétaire
+
+Le propriétaire rapporte qu'un test indépendant a été exécuté localement, sans commit, avec les paramètres suivants :
+
+- Source : `fix/quote-hardening` @ `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
+- Cible : `integration/consolidation` @ `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- Simulation de fusion sans commit : aucun conflit signalé.
+- Environnement : Node.js 22.
+- Installation : `npm ci` réussie.
+- Tests : `npm test` réussi ; rapport communiqué : « 39 lignes OK ».
+- `package-lock.json` inchangé.
+- Aucun commit créé dans le cadre de cette simulation, selon le rapport fourni.
+
+**Qualification de preuve : RAPPORTÉ — test local indépendant communiqué par le propriétaire, non exécuté ni reproduit par ChatGPT.** Il s'agit d'une validation locale du résultat combiné simulé ; ce n'est PAS une GitHub Actions CI du merge result de PR #27. Les Runs #130 et #131 restent des exécutions push indépendantes sur les branches source et cible. Ne pas les confondre avec le test local rapporté.
+
+### Périmètre, sécurité et décision
+
+- Aucune modification de la description PR #27.
+- Aucun changement de code applicatif, de branche source ou cible, ni de workflow.
+- Aucun merge, fermeture de PR ou déploiement.
+- PR #27 demeure OPEN et NON FUSIONNÉE ; toute fusion exige un GO explicite distinct.
+- Le test local rapporté réduit le risque d'incompatibilité de l'arbre combiné, mais ne démontre ni test multiprocessus, ni intégration WhatsApp/Kapso réelle, ni fonctionnement en production.
+- Le statut GitHub exact des HEAD et checks devra être recontrôlé avant toute décision de fusion.
+
+**PR #27 : À VÉRIFIER — simulation locale indépendante rapportée PASS ; CI GitHub du merge result non démontrée.**
+**Description PR #27 : relue ; aucune correction requise.**
+**Aucun merge ni déploiement effectué.**
