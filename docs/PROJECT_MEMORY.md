@@ -556,6 +556,13 @@ Claude (Anthropic) a exécuté le test sur un clone neuf depuis GitHub. Il n'a P
 
 **Niveau de preuve : RAPPORTÉ — test indépendant exécuté par Claude (Anthropic), non reproduit par ChatGPT.** Ce résultat n'est pas une GitHub Actions CI du merge result de PR #27 et ne doit pas être présenté comme tel. Les Runs #130 et #131 restent des exécutions `push` distinctes sur les branches source et cible.
 
+### Diagnostic du déclenchement CI — niveau À CONFIRMER
+
+- Le workflow `.github/workflows/test.yml` sur la branche source `fix/quote-hardening` conserve l'ancienne règle : `pull_request.branches: [master]`.
+- Le workflow sur la branche cible `integration/consolidation` contient la règle étendue : `pull_request.branches: [master, "integration/consolidation"]`. Cette extension provient du commit `9537ad4419350f34d4255bbab2bbaff43e7b5e35` sur la branche cible.
+- PR #27 a été ouverte avant ce commit. Hypothèse : aucun run `pull_request` n'a été créé à l'ouverture parce que la règle de workflow disponible alors ne ciblait pas `integration/consolidation`, et la seule évolution ultérieure de la branche cible n'a pas déclenché un nouvel événement `pull_request`.
+- Cette lecture est cohérente avec les fichiers de workflow et la chronologie GitHub observés, mais la causalité exacte reste **À CONFIRMER**. La règle présente sur la branche source ne détermine pas à elle seule le filtre de branche cible appliqué par GitHub ; l'analyse doit être comprise comme une hypothèse sur le workflow disponible au moment de l'ouverture et sur l'absence d'événement admissible ultérieur.
+
 ### Portée et limites
 
 - Cette simulation teste le résultat combiné des deux références rapportées, sans démontrer les scénarios multiprocessus, l'intégration WhatsApp/Kapso réelle ni le fonctionnement en production.
