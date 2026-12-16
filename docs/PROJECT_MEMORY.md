@@ -586,9 +586,9 @@ Cette explication est cohérente avec la chronologie et les runs observés, mais
 
 - Ne pas fermer/réouvrir PR #27 sans GO explicite de Wensly.
 - Ne pas modifier la branche source, la branche cible, le workflow, ni fusionner quoi que ce soit sans autorisation distincte.
-- Pour obtenir une CI du résultat combiné sans fermeture/réouverture, étudier en priorité une branche temporaire de vérification créée à partir du commit de merge synthétique actuel, sous un motif de branche couvert par le déclencheur `push` (par exemple `integration/verify-pr27`). Cela créerait une exécution `push` sur l'arbre combiné, pas un événement `pull_request` natif ; il faudrait vérifier que le SHA temporaire correspond exactement au merge result actuel. Cette opération nécessite un GO préalable et un nettoyage ultérieur autorisé.
-- Une mise à jour de la branche source produirait normalement un événement `synchronize`, mais ajoute un commit et modifie une branche applicative ; ce n'est pas l'option privilégiée.
+- Option alternative à étudier en priorité, si une CI GitHub du merge result est jugée indispensable : créer une branche temporaire de vérification pointant exactement sur le HEAD source actuel, puis ouvrir une PR temporaire vers `integration/consolidation`. L'événement `opened` devrait faire exécuter le workflow de la cible sur le merge result de cette PR de vérification. Cela crée une branche et une PR supplémentaires, peut générer des notifications et exige de vérifier que les HEAD source/cible sont identiques à ceux de PR #27 ; fermeture de la PR temporaire et suppression de sa branche exigeraient également une autorisation.
+- Autre possibilité : attendre une prochaine mise à jour légitime de la branche source de PR #27 ; elle générera normalement un événement `synchronize`. Cela modifie toutefois la branche applicative et ne doit être fait que si un changement réel est nécessaire et autorisé.
 - La fermeture/réouverture peut déclencher `reopened`, mais change l'état et l'historique visible de la PR, peut notifier les abonnés et peut réinitialiser certains éléments de revue ou d'approbation selon la configuration. Elle est donc à éviter ici.
-
+- À ce stade, la recommandation est de conserver PR #27 ouverte et inchangée. Ne pas forcer de nouvel événement avant un GO spécifique.
 **Analyse du déclenchement CI : À CONFIRMER.**
 **Aucune fermeture/réouverture, modification de branche applicative, modification de workflow ou fusion effectuée.**
