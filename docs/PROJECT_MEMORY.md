@@ -627,3 +627,44 @@ Cette explication est cohérente avec la chronologie et les runs observés, mais
 **Résultat : PR #27 est bien ouverte et non fusionnée, avec les HEAD source/cible inchangés. Aucun run `pull_request` « Tests » n'a été observé après la réouverture pendant la fenêtre de contrôle. CI merge result : ABSENTE au moment du contrôle ; npm ci / npm test : NON EXÉCUTÉS dans ce run inexistant.**
 
 Aucune autre tentative de déclenchement n'a été effectuée. Ne pas fermer/réouvrir à nouveau, modifier une branche, mettre à jour la branche, changer le workflow ou fusionner sans nouvelle autorisation explicite.
+
+
+## 22. Validation CI temporaire du merge result de PR #27 — 16 décembre 2026
+
+### Identification et périmètre
+
+- PR temporaire brouillon : #29 — `[TEMPORAIRE] Vérification CI du merge result de PR #27 — ne pas fusionner`.
+- Branche temporaire : `ci-check/pr27-7e64ecb`, créée directement depuis le commit exact `7e64ecb758b7742927f004f6e97c7c1457d5d430`, sans commit supplémentaire.
+- Branche cible : `integration/consolidation` au HEAD `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- PR #29 utilise le même HEAD source que PR #27 : `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
+- SHA synthétique du merge result de PR #29 : `a3580242d0ec903f8b23992f1e490b6e6f3982f8`.
+
+### Équivalence du diff — VÉRIFIÉ sur GitHub
+
+Comparaison de PR #27 et PR #29 contre le même HEAD cible : exactement les mêmes 3 fichiers et les mêmes statistiques.
+
+| Fichier | Ajouts | Suppressions |
+|---|---:|---:|
+| `docs/PROJECT_MEMORY.md` | 12 | 0 |
+| `src/quotes/index.js` | 19 | 6 |
+| `test/quote.test.js` | 108 | 0 |
+| **Total** | **139** | **6** |
+
+### GitHub Actions — VÉRIFIÉ sur GitHub
+
+- Workflow : `Tests` ; événement : `pull_request` ; run #132 ; run ID `49759901882`.
+- Lien : https://github.com/wenslyferdinand-Mudoo/id9-whatsapp-agent/actions/runs/49759901882
+- Le journal confirme le checkout de `refs/remotes/pull/29/merge` au SHA `a3580242d0ec903f8b23992f1e490b6e6f3982f8` (« Merge 7e64ecb... into 9dcc9c4... »).
+- Environnement : Ubuntu 26.04, Node `v22.23.5`, npm `10.9.9`.
+- `npm ci` : **SUCCESS** — 76 packages ajoutés, 77 packages audités, 0 vulnérabilité signalée.
+- `npm test` : **SUCCESS** — étape terminée avec succès ; journal de test indique « OK : tous les tests passent » et les suites exécutées se terminent sans échec.
+- Job `test` : `completed / success`. Le run #132 est la preuve GitHub de la validation du merge result temporaire.
+
+**Niveau de preuve : VÉRIFIÉ**, avec la réserve obligatoire : « run exécuté sur une PR temporaire équivalente, pas sur la PR #27 elle-même ».
+
+### Nettoyage
+
+- La PR temporaire #29 doit être fermée sans fusion.
+- Seule la branche `ci-check/pr27-7e64ecb` est autorisée à être supprimée. Aucune autre branche ne doit être touchée.
+- PR #27, `fix/quote-hardening`, `integration/consolidation` et le workflow ne sont pas modifiés par cette validation.
+- Toute fusion de PR #27 nécessite un GO séparé.
