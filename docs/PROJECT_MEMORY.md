@@ -599,3 +599,31 @@ Cette explication est cohérente avec la chronologie et les runs observés, mais
 - À ce stade, la recommandation est de conserver PR #27 ouverte et inchangée. Ne pas forcer de nouvel événement avant un GO spécifique.
 **Analyse du déclenchement CI : À CONFIRMER.**
 **Aucune fermeture/réouverture, modification de branche applicative, modification de workflow ou fusion effectuée.**
+
+
+## 21. Fermeture/réouverture contrôlée PR #27 et contrôle CI — 16 décembre 2026
+
+### Actions autorisées et exécutées
+
+- Après mise à jour documentaire de la section 19, PR #27 a été fermée puis rouverte via GitHub, dans cet ordre.
+- Les réponses GitHub ont confirmé successivement `state=closed, merged=false`, puis `state=open, merged=false`.
+- Aucun commit, Update branch, changement de branche applicative, changement de base, fusion ou déploiement n'a été effectué.
+
+### État PR après réouverture — VÉRIFIÉ sur GitHub
+
+- PR #27 : `open`, `merged=false`.
+- Base : `integration/consolidation`, HEAD cible `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- Head : `fix/quote-hardening`, HEAD source `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
+- SHA synthétique de merge communiqué par GitHub après réouverture : `96f1d7bf2125fbaf4804efa541b85f2d496e49e1`.
+- GitHub indiquait `mergeable=true` au dernier contrôle.
+
+### Recherche de la CI du merge result — VÉRIFIÉ au moment des contrôles
+
+- Recherche des exécutions GitHub Actions avec événement `pull_request` sur le SHA synthétique `96f1d7bf2125fbaf4804efa541b85f2d496e49e1` : aucun run retourné lors des contrôles effectués après la réouverture, y compris après une attente de plusieurs minutes.
+- Recherche complémentaire sur le HEAD source `7e64ecb...` et le HEAD cible `9dcc9c4...` avec événement `pull_request` : aucun run retourné.
+- Aucun numéro de run, aucune étape `npm ci` ou `npm test`, et aucun résultat de job ne peuvent donc être rapportés pour la CI du merge result.
+- Les Runs #130 et #131 restent des événements `push` distincts sur les branches source et cible ; ils ne valident pas le merge result.
+
+**Résultat : PR #27 est bien ouverte et non fusionnée, avec les HEAD source/cible inchangés. Aucun run `pull_request` « Tests » n'a été observé après la réouverture pendant la fenêtre de contrôle. CI merge result : ABSENTE au moment du contrôle ; npm ci / npm test : NON EXÉCUTÉS dans ce run inexistant.**
+
+Aucune autre tentative de déclenchement n'a été effectuée. Ne pas fermer/réouvrir à nouveau, modifier une branche, mettre à jour la branche, changer le workflow ou fusionner sans nouvelle autorisation explicite.
