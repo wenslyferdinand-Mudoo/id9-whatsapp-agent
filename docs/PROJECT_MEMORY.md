@@ -567,3 +567,4 @@ Le propriétaire rapporte qu'un test indépendant a été exécuté localement, 
 **PR #27 : À VÉRIFIER — simulation locale indépendante rapportée PASS ; CI GitHub du merge result non démontrée.**
 **Description PR #27 : relue ; aucune correction requise.**
 **Aucun merge ni déploiement effectué.**
+Simulation de fusion locale indépendante réussie (non exécutée par ChatGPT, non équivalente à la CI GitHub du merge result)
