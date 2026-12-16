@@ -486,3 +486,37 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 **Statut PR #27 : À VÉRIFIER — audit statique favorable ; validation CI du merge result absente.**
 **Statut CI branche cible : PASS sur le push #131 uniquement.**
 **Aucun merge #27, aucun déploiement, aucune modification de code applicatif ou de branche source.**
+
+
+## 18. Audit distant complémentaire PR #27 — 16 décembre 2026
+
+### Références vérifiées sur GitHub
+
+- PR #27 toujours OPEN, non fusionnée, non brouillon ; `mergeable=true`.
+- HEAD source inchangé : `fix/quote-hardening` @ `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
+- HEAD cible : `integration/consolidation` @ `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- SHA synthétique de merge communiqué par GitHub : `34fc877db0bffaa774a62d7f3ca38beabfd8402c`.
+- Comparaison : `diverged`, 5 commits ahead, 2 behind, merge base `3ca2d9700687e06a66e81b9358443bab2b433019`, 3 fichiers modifiés : `src/quotes/index.js`, `test/quote.test.js`, `docs/PROJECT_MEMORY.md`.
+- Les recherches d'exécutions `pull_request` sur le HEAD source et le SHA synthétique de merge ne retournent aucun run. Les statuts commit consultés ne fournissent aucun statut additionnel.
+- CI source vérifiée : Run #130 (ID `48856096195`), événement `push` sur le HEAD source, conclusion SUCCESS.
+- CI cible vérifiée : Run #131 (ID `48877710283`), événement `push` sur le HEAD cible, conclusion SUCCESS ; job `test` et étapes Checkout, Setup Node.js, `npm ci`, `npm test` terminés avec succès.
+- Workflow `.github/workflows/test.yml` sur la cible : PR vers `master` et `integration/consolidation`, push sur `master`, `fix/**` et `integration/**`, permissions `contents: read`, actions référencées par SHA.
+- Aucune revue GitHub ni thread inline sur PR #27.
+
+### Audit du code et des métadonnées
+
+- Patch relu : A-05 évite les écritures lors d'une mise à jour de devis sans changement effectif ; A-06 vérifie le statut de la dernière demande du client avant de retourner un résultat idempotent.
+- Le chemin `submit_quote_request` de `src/agent.js` ne crée l'événement `quote_submitted` que lorsque `!r.already` ; les répétitions idempotentes n'émettent donc pas une nouvelle soumission.
+- Le script `npm test` du `package.json` de la branche cible enchaîne 19 fichiers de test. La CI #131 a exécuté `npm test` avec succès ; cela ne remplace pas une exécution du merge result PR #27.
+- Incohérence documentaire dans le corps de PR #27 : il indique encore que PR #28 n'est pas intégrée et cite l'ancien HEAD cible `3ca2d970...`. Ces informations sont périmées depuis le merge de PR #28 ; le corps de PR devrait être actualisé avant une décision finale.
+- Aucun défaut bloquant nouveau n'a été établi par l'audit statique de ce patch. Ce constat ne constitue pas une preuve de tests combinés.
+
+### Limites et décision
+
+- L'accès GitHub permet de lire les sources, commits, PR, workflows et résultats, mais ne donne pas accès au clone local de Wensly : état du working tree, modifications non publiées, index Git et sauvegardes locales restent inconnus.
+- Aucun outil GitHub disponible dans cette session ne permet de lancer directement `workflow_dispatch` ou de créer un événement `pull_request` sans modifier l'état distant. Aucun test local n'a été exécuté par ChatGPT.
+- Ne pas créer de branche temporaire, modifier la PR, mettre à jour la source, fermer/réouvrir la PR, fusionner ou déployer sans autorisation adaptée.
+- Prochaine étape sûre : actualiser le corps de PR #27 pour corriger les références obsolètes, puis réaliser une simulation de merge sans commit dans un clone local propre et exécuter `npm ci` + `npm test`. Le contrôle du working tree local doit précéder toute opération locale.
+
+**PR #27 : À VÉRIFIER — audit statique favorable ; CI source et cible PASS, mais CI du merge result absente.**
+**Aucun changement de code, branche, PR, merge ou déploiement effectué dans cette intervention.**
