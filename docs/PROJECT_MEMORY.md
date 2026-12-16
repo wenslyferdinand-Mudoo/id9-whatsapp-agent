@@ -530,41 +530,65 @@ Reprendre la tâche Kapso en attente : obtenir la capture du panneau de configur
 - Aucun fichier applicatif, branche applicative, workflow, statut de PR, merge ou déploiement n'a été modifié.
 
 
-## 19. Validation locale indépendante de l'intégration PR #27 — 16 décembre 2026
+## 19. Validation indépendante de l'intégration PR #27 — 16 décembre 2026
 
-### Relecture du corps de PR #27
+### Relecture du corps et état de PR #27
 
-- Relecture directe du corps actuel via l'API GitHub : PR #27 est OPEN et NON FUSIONNÉE.
-- Le corps actuel ne contient aucune phrase affirmant que PR #28 n'est pas intégrée.
-- Il indique explicitement : « PR #28 est intégrée à `integration/consolidation` via le merge commit `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`. »
-- Le constat antérieur de la section 18 affirmant que la description était périmée et devait être actualisée était incorrect au regard du corps relu. La description de PR #27 n'a pas été modifiée pendant cette intervention et ne doit pas être modifiée sans autorisation explicite.
-- HEAD source observé dans les métadonnées de PR : `7e64ecb758b7742927f004f6e97c7c1457d5d430`. Cible : `integration/consolidation`, HEAD observé précédemment `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- PR #27 est OPEN et NON FUSIONNÉE ; cible `integration/consolidation`, source `fix/quote-hardening`.
+- HEAD source observé : `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
+- HEAD cible observé : `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- La description actuelle confirme que PR #28 est intégrée à `integration/consolidation` via le merge commit `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
+- Aucune fermeture, réouverture ou fusion de PR #27 n'est autorisée sans GO explicite distinct.
 
-### Simulation locale indépendante — résultat rapporté par le propriétaire
+### Simulation de fusion indépendante — exécutée par Claude (Anthropic)
 
-Le propriétaire rapporte qu'un test indépendant a été exécuté localement, sans commit, avec les paramètres suivants :
+Claude (Anthropic) a exécuté le test sur un clone neuf depuis GitHub. Il n'a PAS été exécuté sur la machine de Wensly.
 
 - Source : `fix/quote-hardening` @ `7e64ecb758b7742927f004f6e97c7c1457d5d430`.
 - Cible : `integration/consolidation` @ `9dcc9c4bea76cae4ba668307cd0502ce4c6ded4e`.
-- Simulation de fusion sans commit : aucun conflit signalé.
+- Fusion simulée sans création de commit.
 - Environnement : Node.js 22.
-- Installation : `npm ci` réussie.
-- Tests : `npm test` réussi ; rapport communiqué : « 39 lignes OK ».
+- `npm ci` : succès rapporté.
+- `npm test` : succès rapporté, « 39 lignes OK ».
+- Aucun conflit signalé.
 - `package-lock.json` inchangé.
-- Aucun commit créé dans le cadre de cette simulation, selon le rapport fourni.
+- Aucun commit créé.
 
-**Qualification de preuve : RAPPORTÉ — test local indépendant communiqué par le propriétaire, non exécuté ni reproduit par ChatGPT.** Il s'agit d'une validation locale du résultat combiné simulé ; ce n'est PAS une GitHub Actions CI du merge result de PR #27. Les Runs #130 et #131 restent des exécutions push indépendantes sur les branches source et cible. Ne pas les confondre avec le test local rapporté.
+**Niveau de preuve : RAPPORTÉ — test indépendant exécuté par Claude (Anthropic), non reproduit par ChatGPT.** Ce résultat n'est pas une GitHub Actions CI du merge result de PR #27 et ne doit pas être présenté comme tel. Les Runs #130 et #131 restent des exécutions `push` distinctes sur les branches source et cible.
 
-### Périmètre, sécurité et décision
+### Portée et limites
 
-- Aucune modification de la description PR #27.
-- Aucun changement de code applicatif, de branche source ou cible, ni de workflow.
-- Aucun merge, fermeture de PR ou déploiement.
-- PR #27 demeure OPEN et NON FUSIONNÉE ; toute fusion exige un GO explicite distinct.
-- Le test local rapporté réduit le risque d'incompatibilité de l'arbre combiné, mais ne démontre ni test multiprocessus, ni intégration WhatsApp/Kapso réelle, ni fonctionnement en production.
-- Le statut GitHub exact des HEAD et checks devra être recontrôlé avant toute décision de fusion.
+- Cette simulation teste le résultat combiné des deux références rapportées, sans démontrer les scénarios multiprocessus, l'intégration WhatsApp/Kapso réelle ni le fonctionnement en production.
+- Les HEAD et checks GitHub devront être revérifiés avant toute décision de fusion.
+- Aucun changement de code applicatif, de branche applicative ou de workflow n'est documenté par ce test.
 
-**PR #27 : À VÉRIFIER — simulation locale indépendante rapportée PASS ; CI GitHub du merge result non démontrée.**
-**Description PR #27 : relue ; aucune correction requise.**
-**Aucun merge ni déploiement effectué.**
-Simulation de fusion locale indépendante réussie (non exécutée par ChatGPT, non équivalente à la CI GitHub du merge result)
+**PR #27 : À VÉRIFIER — test combiné indépendant RAPPORTÉ PASS ; CI GitHub du merge result non démontrée.**
+
+## 20. Analyse du déclenchement CI pour PR #27 — 16 décembre 2026
+
+### Constats vérifiés sur GitHub
+
+- PR #27 a été créée le 11 décembre 2026 à 17:47:17 UTC.
+- Le commit `9537ad4419350f34d4255bbab2bbaff43e7b5e35` (« ci: validate integration consolidation pull requests ») a été créé le 11 décembre 2026 à 19:12:24 UTC, donc après l'ouverture de PR #27.
+- Ce commit modifie `.github/workflows/test.yml` : il ajoute `integration/consolidation` au filtre `pull_request.branches` et `integration/**` au filtre `push.branches`.
+- Sur `integration/consolidation`, le workflow contient désormais `pull_request.branches: [master, "integration/consolidation"]` et `push.branches: [master, "fix/**", "integration/**"]`.
+- Sur `fix/quote-hardening`, le workflow conserve l'ancienne règle : `pull_request.branches: [master]` et `push.branches: [master, "fix/**"]`.
+- Le workflow ne précise pas `types` pour `pull_request`. Les types par défaut sont donc `opened`, `synchronize` et `reopened`.
+- Les recherches GitHub Actions précédentes n'ont retrouvé aucun run `pull_request` pour le HEAD source ni pour le SHA synthétique de merge communiqué par GitHub. Run #130 est un `push` sur la source ; Run #131 est un `push` sur la cible.
+
+### Hypothèse — À CONFIRMER
+
+L'explication plausible est que PR #27 a été ouverte avant le commit 9537ad4 : à l'ouverture, le filtre du workflow ne couvrait pas encore la cible `integration/consolidation`. Le commit 9537ad4 a ensuite modifié le workflow sur la branche cible, mais une mise à jour de la branche de base seule ne correspond pas à l'un des événements `pull_request` par défaut (`opened`, `synchronize`, `reopened`). Cela expliquerait l'absence de run PR après l'actualisation de la cible.
+
+Cette explication est cohérente avec la chronologie et les runs observés, mais le mécanisme exact qui a empêché le déclenchement n'est pas démontré par les seuls éléments disponibles. Ne pas la présenter comme une certitude.
+
+### Recommandation et garde-fous
+
+- Ne pas fermer/réouvrir PR #27 sans GO explicite de Wensly.
+- Ne pas modifier la branche source, la branche cible, le workflow, ni fusionner quoi que ce soit sans autorisation distincte.
+- Pour obtenir une CI du résultat combiné sans fermeture/réouverture, étudier en priorité une branche temporaire de vérification créée à partir du commit de merge synthétique actuel, sous un motif de branche couvert par le déclencheur `push` (par exemple `integration/verify-pr27`). Cela créerait une exécution `push` sur l'arbre combiné, pas un événement `pull_request` natif ; il faudrait vérifier que le SHA temporaire correspond exactement au merge result actuel. Cette opération nécessite un GO préalable et un nettoyage ultérieur autorisé.
+- Une mise à jour de la branche source produirait normalement un événement `synchronize`, mais ajoute un commit et modifie une branche applicative ; ce n'est pas l'option privilégiée.
+- La fermeture/réouverture peut déclencher `reopened`, mais change l'état et l'historique visible de la PR, peut notifier les abonnés et peut réinitialiser certains éléments de revue ou d'approbation selon la configuration. Elle est donc à éviter ici.
+
+**Analyse du déclenchement CI : À CONFIRMER.**
+**Aucune fermeture/réouverture, modification de branche applicative, modification de workflow ou fusion effectuée.**
